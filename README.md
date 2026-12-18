@@ -84,6 +84,7 @@ Browser (Next.js App Router, React 19)
 ### Staged degradation and error handling
 
 - **Strict JSON with one repair attempt.** If a model response fails schema validation or cannot be parsed, the call is retried once with a repair instruction. Repair calls are recorded in the receipt too.
+- **One safe upstream retry.** If the network path to Nexus Auto fails before a response arrives, or Fireworks returns `429`, `502`, `503`, or `504`, the client waits 600 ms and retries once, with a shorter 30-second timeout on that retry. Timeouts, auth failures, other HTTP errors, unreadable or oversized responses, empty responses, and rejected served models are not retried automatically, so a billed or accepted call is never hidden by a second attempt.
 - **Clause-analysis fallback.** If the explanation stage fails, the report still returns with deterministic rule-pack explanations, fallback recruiter questions, and a visible notice plus an **Analyze again** action.
 - **Extraction failure.** If extraction cannot produce at least one quote-verified fact after repair, the API returns `422 EXTRACTION_FAILED` with the receipt calls attached. The UI keeps those calls on the receipt.
 - **Open-weight served-model guard.** The served model reported by the response or `x-firerouter-served-model` header must belong to an open-weight family (DeepSeek, GLM, Kimi, Qwen, Llama, Mistral, etc.). If Nexus routes to a proprietary or unrecognized served model, the call is rejected with a logged server error and a `502` rather than silently accepting it.
@@ -146,7 +147,7 @@ The sample documents live as editable HTML in `scripts/sample-html/` and were re
 - **Next.js 16.5.3** (App Router, `cacheComponents`, `partialPrefetching`, Turbopack) + **React 19.3.1** + **TypeScript**
 - **Tailwind CSS 4.3.3** via `@tailwindcss/turbopack` (no PostCSS config); custom editorial "paper & ink" theme with Georgia serif headings, Segoe UI system sans, Cascadia Code mono, custom range sliders, and reduced-motion support
 - **unpdf** for PDF text extraction per page, **zod v4** for API validation
-- **Vitest** for unit tests (123 tests across 12 files)
+- **Vitest** for unit tests (137 tests across 12 files)
 - No database: documents are processed per request in memory and not stored
 
 ## Project structure
@@ -165,7 +166,7 @@ offerlens/
 │  │                              # FlagsSection, QuestionsSection, EquityCalculator,
 │  │                              # AskSection, EmailSection, ReceiptSection, ui
 │  └─ lib/
-│     ├─ nexus.ts                 # Nexus Auto client (model: "auto"), served-model + usage capture
+│     ├─ nexus.ts                 # Nexus Auto client (model: "auto"), safe retry, served-model + usage capture
 │     ├─ llm-json.ts              # strict JSON call + one repair attempt per stage
 │     ├─ prompts.ts               # system/user prompts, delimiters, output budgets
 │     ├─ extract.ts               # field specs, extraction validation, quote/value entailment
@@ -235,7 +236,7 @@ npm run build && npm run start
 ### 3. Verify
 
 ```bash
-npm run test         # 123 Vitest unit tests across 12 files
+npm run test         # 137 Vitest unit tests across 12 files
 npm run typecheck    # tsc --noEmit
 npm run lint         # ESLint
 npm run verify       # all of the above + production build
@@ -249,7 +250,7 @@ The unit tests cover:
 - cadence-aware vesting math and equity scenarios (monthly, quarterly, annual, cliffs)
 - receipt pricing, open-weight served-model allowlist, unpriced-call handling, and savings math
 - HMAC analysis tokens (tamper, mismatch, expiry, secret change)
-- strict JSON parsing, Nexus client error mapping, and served-model capture
+- strict JSON parsing, Nexus client error mapping, one safe upstream retry, and served-model capture
 - API schema validation and shared caps
 - streamed capped request reads, client-key derivation, rate limits, and daily budget accounting
 - formatting and PDF page extraction from the real sample packet

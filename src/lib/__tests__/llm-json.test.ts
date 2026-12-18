@@ -55,6 +55,7 @@ describe("callNexus", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   afterAll(() => {
@@ -103,6 +104,7 @@ describe("callNexus", () => {
     expect(nexusError.code).toBe("upstream_error");
     expect(nexusError.calls).toHaveLength(1);
     expect(nexusError.calls[0].servedModel).toBe("claude-opus-4-1");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("rejects a response that names no served model", async () => {
@@ -130,15 +132,117 @@ describe("callNexus", () => {
     ).rejects.toMatchObject({ name: "NexusError", code: "no_api_key" });
   });
 
-  it("maps upstream 429 and auth failures to clear Nexus errors", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 429 })));
-    await expect(
-      callNexus({ stage: "Extract terms", messages: [{ role: "user", content: "x" }], maxTokens: 10 }),
-    ).rejects.toMatchObject({ name: "NexusError", code: "rate_limited", status: 429 });
+  it("retries once after a transport error and returns the successful second call", async () => {
+    const fetchMock = vi.fn(async () => modelResponse('{"ok":true}', { served: "glm-5p3-flash", model: "glm-5p3-flash" }));
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
+    vi.stubGlobal("fetch", fetchMock);
+    const outcome = await callNexus({
+      stage: "Extract terms",
+      messages: [{ role: "user", content: "Extract." }],
+      maxTokens: 100,
+      retryDelayMs: 0,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(outcome.content).toBe('{"ok":true}');
+    expect(outcome.servedModel).toBe("glm-5p3-flash");
+  });
 
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
+  it.each([429, 502, 503, 504])("retries HTTP %i once and returns a successful second attempt", async (status) => {
+    const fetchMock = vi.fn(async () => modelResponse('{"ok":true}', { served: "glm-5p3-flash", model: "glm-5p3-flash" }));
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: { message: "temporary upstream failure" } }), {
+        status,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const outcome = await callNexus({
+      stage: "Extract terms",
+      messages: [{ role: "user", content: "Extract." }],
+      maxTokens: 100,
+      retryDelayMs: 0,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(outcome.servedModel).toBe("glm-5p3-flash");
+  });
+
+  it.each([429, 502, 503, 504])("makes only one retry for HTTP %i and surfaces the final error", async (status) => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ error: { message: "still unavailable" } }), {
+        status,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const error = await callNexus({
+      stage: "Extract terms",
+      messages: [{ role: "user", content: "Extract." }],
+      maxTokens: 100,
+      retryDelayMs: 0,
+    }).catch((caught: unknown) => caught);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(error).toBeInstanceOf(NexusError);
+    const nexusError = error as NexusError;
+    if (status === 429) {
+      expect(nexusError.code).toBe("rate_limited");
+      expect(nexusError.status).toBe(429);
+    } else {
+      expect(nexusError.code).toBe("upstream_error");
+      expect(nexusError.status).toBe(502);
+      expect(errorLog).toHaveBeenCalled();
+    }
+  });
+
+  it("does not retry auth failures", async () => {
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 401 }));
+    vi.stubGlobal("fetch", fetchMock);
     await expect(
-      callNexus({ stage: "Extract terms", messages: [{ role: "user", content: "x" }], maxTokens: 10 }),
+      callNexus({
+        stage: "Extract terms",
+        messages: [{ role: "user", content: "x" }],
+        maxTokens: 10,
+        retryDelayMs: 0,
+      }),
     ).rejects.toMatchObject({ name: "NexusError", code: "auth_error", status: 502 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([400, 403, 404, 500])("does not retry non-retryable HTTP %i", async (status) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchMock = vi.fn(async () => new Response("{}", { status }));
+    vi.stubGlobal("fetch", fetchMock);
+    const error = await callNexus({
+      stage: "Extract terms",
+      messages: [{ role: "user", content: "x" }],
+      maxTokens: 10,
+      retryDelayMs: 0,
+    }).catch((caught: unknown) => caught);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(error).toBeInstanceOf(NexusError);
+    expect((error as NexusError).code).toBe(status === 403 ? "auth_error" : "upstream_error");
+  });
+
+  it("does not retry an empty successful response", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          model: "glm-5p3-flash",
+          choices: [],
+          usage: { prompt_tokens: 10, completion_tokens: 0 },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const error = await callNexus({
+      stage: "Extract terms",
+      messages: [{ role: "user", content: "x" }],
+      maxTokens: 10,
+      retryDelayMs: 0,
+    }).catch((caught: unknown) => caught);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(error).toBeInstanceOf(NexusError);
+    expect((error as NexusError).code).toBe("empty_response");
   });
 });
