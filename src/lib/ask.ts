@@ -1,3 +1,4 @@
+import { normalizeProseDashes } from "./format";
 import { callJsonWithRepair } from "./llm-json";
 import {
   MAX_ANSWER_CHARS,
@@ -29,15 +30,16 @@ interface RawAskAnswer {
 }
 
 function cleanAnswerText(raw: string): string {
-  return raw
-    .replace(/\r\n?/g, "\n")
-    .replace(/^#{1,6}\s+/gm, "")
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/__(.+?)__/g, "$1")
-    .replace(/^[-*•]\s+/gm, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim()
-    .slice(0, MAX_ANSWER_CHARS);
+  return normalizeProseDashes(
+    raw
+      .replace(/\r\n?/g, "\n")
+      .replace(/^#{1,6}\s+/gm, "")
+      .replace(/\*\*(.+?)\*\*/g, "$1")
+      .replace(/__(.+?)__/g, "$1")
+      .replace(/^[-*•]\s+/gm, "")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim(),
+  ).slice(0, MAX_ANSWER_CHARS);
 }
 
 function validateAskAnswer(raw: unknown): { ok: true; data: RawAskAnswer } | { ok: false; error: string } {

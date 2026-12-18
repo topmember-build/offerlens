@@ -9,6 +9,7 @@ import {
   fmtOwnershipPct,
   fmtTokens,
   fmtUSD,
+  normalizeProseDashes,
 } from "../format";
 import { emptyFacts } from "../extract";
 import { formatTermValue, TERM_DEFS, verifiedTermCount } from "../terms";
@@ -69,6 +70,15 @@ describe("unit formatting", () => {
     expect(fmtOwnershipPct(0.075)).toBe("0.075%");
     expect(fmtOwnershipPct(2.5)).toBe("2.5%");
     expect(fmtNumber(18_000, 0)).toBe("18,000");
+  });
+
+  it("replaces em dashes in model prose with commas or hyphens", () => {
+    expect(normalizeProseDashes("A long window \u2014 90 days \u2014 is risky.")).toBe("A long window, 90 days, is risky.");
+    expect(normalizeProseDashes("well\u2014known rule")).toBe("well-known rule");
+    expect(normalizeProseDashes("one \u2014two")).toBe("one, two");
+    expect(normalizeProseDashes("three\u2014 four")).toBe("three, four");
+    expect(normalizeProseDashes("keep en \u2013 numeric ranges")).toBe("keep en \u2013 numeric ranges");
+    expect(normalizeProseDashes("no dashes here")).toBe("no dashes here");
   });
 });
 

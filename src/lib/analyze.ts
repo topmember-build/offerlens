@@ -1,5 +1,6 @@
 import { buildDealContext } from "./context";
 import { FACT_KEYS, normalizeExtraction, validateRawExtraction } from "./extract";
+import { normalizeProseDashes } from "./format";
 import { callJsonWithRepair } from "./llm-json";
 import { MIN_QUESTION_CHARS, MIN_QUESTION_COUNT, MIN_SUMMARY_CHARS, MAX_QUESTION_COUNT } from "./limits";
 import { NexusError } from "./nexus";
@@ -87,7 +88,7 @@ const SEVERITIES = new Set<Severity>(["high", "medium", "low", "info"]);
 
 function cleanText(value: unknown, maxLength: number): string {
   if (typeof value !== "string") return "";
-  return value.replace(/\s+/g, " ").trim().slice(0, maxLength);
+  return normalizeProseDashes(value.replace(/\s+/g, " ").trim()).slice(0, maxLength);
 }
 
 function cleanSeverity(value: unknown): Severity {

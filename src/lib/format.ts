@@ -111,3 +111,12 @@ export function fmtModelName(model: string): string {
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
   return `${fmtNumber(count, 0)} ${count === 1 ? singular : plural}`;
 }
+
+/**
+ * Model prose occasionally contains an em dash (U+2014). OfferLens copy and
+ * generated prose use commas or plain hyphens instead. An em dash with any
+ * surrounding space becomes a comma; an unspaced one becomes a hyphen.
+ */
+export function normalizeProseDashes(text: string): string {
+  return text.replace(/[ \t]*\u2014[ \t]*/g, (match) => (/[ \t]/.test(match) ? ", " : "-"));
+}

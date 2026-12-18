@@ -79,7 +79,7 @@ Browser (Next.js App Router, React 19)
 - Uploaded or pasted text is treated as untrusted document data. Prompts wrap documents and derived values in delimiter tags and instruct the model to ignore instructions inside them. Delimiter-like tags inside page text are neutralized before framing.
 - `/api/ask` does not trust the browser's copy of the deal context or documents. It verifies an HMAC-SHA256 `analysisToken` (6-hour TTL) that binds the exact documents and deal context to a prior `/api/analyze` response. Tampered or stale context returns `400 CONTEXT_UNVERIFIED`.
 - The draft prompt does not interpolate user-supplied names, role, company, or ask text into its instructions; they arrive as labeled data in the user turn.
-- Model output is validated with zod schemas, normalized, and verified in code before display. HTML is never rendered from model output.
+- Model output is validated with zod schemas, normalized, and verified in code before display. HTML is never rendered from model output. In model-written prose (analysis text, follow-up answers, draft subject and body), em dashes are normalized to commas or hyphens; verified quotes and extracted values stay verbatim.
 
 ### Staged degradation and error handling
 
@@ -146,7 +146,7 @@ The sample documents live as editable HTML in `scripts/sample-html/` and were re
 - **Next.js 16.5.3** (App Router, `cacheComponents`, `partialPrefetching`, Turbopack) + **React 19.3.1** + **TypeScript**
 - **Tailwind CSS 4.3.3** via `@tailwindcss/turbopack` (no PostCSS config); custom editorial "paper & ink" theme with Georgia serif headings, Segoe UI system sans, Cascadia Code mono, custom range sliders, and reduced-motion support
 - **unpdf** for PDF text extraction per page, **zod v4** for API validation
-- **Vitest** for unit tests (122 tests across 12 files)
+- **Vitest** for unit tests (123 tests across 12 files)
 - No database: documents are processed per request in memory and not stored
 
 ## Project structure
@@ -235,7 +235,7 @@ npm run build && npm run start
 ### 3. Verify
 
 ```bash
-npm run test         # 122 Vitest unit tests across 12 files
+npm run test         # 123 Vitest unit tests across 12 files
 npm run typecheck    # tsc --noEmit
 npm run lint         # ESLint
 npm run verify       # all of the above + production build

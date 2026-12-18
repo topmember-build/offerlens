@@ -1,3 +1,4 @@
+import { normalizeProseDashes } from "./format";
 import { callJsonWithRepair } from "./llm-json";
 import { MAX_EMAIL_BODY_CHARS } from "./limits";
 import { buildDraftMessages } from "./prompts";
@@ -15,10 +16,12 @@ export class DraftFailedError extends Error {
 }
 
 function normalizeSubject(raw: string): string {
-  return raw
-    .replace(/[\r\n]+/g, " ")
-    .replace(/^subject\s*:\s*/i, "")
-    .replace(/[*_#`]/g, "")
+  return normalizeProseDashes(
+    raw
+      .replace(/[\r\n]+/g, " ")
+      .replace(/^subject\s*:\s*/i, "")
+      .replace(/[*_#`]/g, ""),
+  )
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 160);
@@ -26,15 +29,17 @@ function normalizeSubject(raw: string): string {
 
 /** Keeps plain-text paragraphs while stripping accidental markdown. */
 export function normalizeEmailBody(raw: string): string {
-  return raw
-    .replace(/\r\n?/g, "\n")
-    .replace(/^#{1,6}\s+/gm, "")
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/__(.+?)__/g, "$1")
-    .replace(/^[-*•]\s+/gm, "")
-    .replace(/[ \t]+$/gm, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  return normalizeProseDashes(
+    raw
+      .replace(/\r\n?/g, "\n")
+      .replace(/^#{1,6}\s+/gm, "")
+      .replace(/\*\*(.+?)\*\*/g, "$1")
+      .replace(/__(.+?)__/g, "$1")
+      .replace(/^[-*•]\s+/gm, "")
+      .replace(/[ \t]+$/gm, "")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim(),
+  );
 }
 
 interface CleanDraft {
