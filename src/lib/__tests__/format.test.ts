@@ -20,7 +20,7 @@ describe("money formatting", () => {
     expect(fmtUSD(185_000)).toBe("$185,000");
     expect(fmtUSD(4.25, { cents: true })).toBe("$4.25");
     expect(fmtUSD(111_750)).toBe("$111,750");
-    expect(fmtUSD(-1_234.5, { cents: true })).toBe("−$1,234.50");
+    expect(fmtUSD(-1_234.5, { cents: true })).toBe("-$1,234.50");
     expect(fmtUSD(Number.NaN)).toBe("n/a");
   });
 
@@ -37,7 +37,7 @@ describe("money formatting", () => {
     expect(fmtCostUSD(0.00023775)).toBe("$0.0002");
     expect(fmtCostUSD(0.00978)).toBe("$0.0098");
     expect(fmtCostUSD(0)).toBe("$0.0000");
-    expect(fmtCostUSD(-0.3752)).toBe("−$0.3752");
+    expect(fmtCostUSD(-0.3752)).toBe("-$0.3752");
     expect(fmtCostUSD(null)).toBe("n/a");
   });
 });
@@ -72,13 +72,27 @@ describe("unit formatting", () => {
     expect(fmtNumber(18_000, 0)).toBe("18,000");
   });
 
-  it("replaces em dashes in model prose with commas or hyphens", () => {
+  it("replaces em dashes and other dash-like characters in model prose with commas or ASCII hyphens", () => {
     expect(normalizeProseDashes("A long window \u2014 90 days \u2014 is risky.")).toBe("A long window, 90 days, is risky.");
     expect(normalizeProseDashes("well\u2014known rule")).toBe("well-known rule");
     expect(normalizeProseDashes("one \u2014two")).toBe("one, two");
     expect(normalizeProseDashes("three\u2014 four")).toBe("three, four");
-    expect(normalizeProseDashes("keep en \u2013 numeric ranges")).toBe("keep en \u2013 numeric ranges");
+    expect(normalizeProseDashes("keep en \u2013 ranges as hyphens")).toBe("keep en - ranges as hyphens");
+    expect(normalizeProseDashes("2\u20134 seconds")).toBe("2-4 seconds");
+    expect(normalizeProseDashes("use \u2015 spaced bar")).toBe("use, spaced bar");
+    expect(normalizeProseDashes("bar\u2015joined")).toBe("bar-joined");
+    expect(normalizeProseDashes("minus \u2212 sign")).toBe("minus - sign");
     expect(normalizeProseDashes("no dashes here")).toBe("no dashes here");
+  });
+
+  it("keeps every dash-like character out of formatted display strings", () => {
+    const samples = [
+      fmtUSD(-1_234.5, { cents: true }),
+      fmtCostUSD(-0.00001),
+      fmtCostUSD(-0.3752),
+      normalizeProseDashes("a \u2014 b \u2013 c \u2212 d \u2015 e"),
+    ].join(" ");
+    expect(/[\u2013\u2014\u2015\u2212]/.test(samples)).toBe(false);
   });
 });
 

@@ -256,7 +256,7 @@ export function AskSection({
                 </span>
                 <div>
                   <p className="font-medium text-ink">Try one of these about your packet</p>
-                  <p className="text-xs text-ink-faint">Follow-ups use Nexus Auto · usually 2–4 seconds</p>
+                  <p className="text-xs text-ink-faint">Follow-ups use Nexus Auto · usually 2-4 seconds</p>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">

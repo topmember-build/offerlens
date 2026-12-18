@@ -192,7 +192,7 @@ export function EquityCalculator({ result }: { result: AnalysisResult }) {
   }
 
   const rawPresets: Array<{ label: string; value: number }> = [
-    ...(cliffMonths > 0 ? [{ label: "Cliff − 1 mo", value: Math.max(0, cliffMonths - 1) }] : []),
+    ...(cliffMonths > 0 ? [{ label: "Cliff - 1 mo", value: Math.max(0, cliffMonths - 1) }] : []),
     { label: cliffMonths === 0 ? "No cliff" : "Cliff", value: cliffMonths },
     ...(totalMonths >= 24 ? [{ label: "24 mo", value: 24 }] : []),
     { label: "Full vest", value: totalMonths },
@@ -499,8 +499,8 @@ export function EquityCalculator({ result }: { result: AnalysisResult }) {
                     ) : optionLike ? (
                       <>
                         {fmtNumber(scenario.vestedOptions, 0)} vested options × ({fmtUSD(scenario.exitPricePerShare, { cents: true })}{" "}
-                        diluted exit price − {fmtUSD(effectiveStrike, { cents: true })} strike) = {fmtUSD(scenario.grossValue)} gross
-                        − {fmtUSD(scenario.exerciseCost)} exercise cost.
+                        diluted exit price - {fmtUSD(effectiveStrike, { cents: true })} strike) = {fmtUSD(scenario.grossValue)} gross
+                        - {fmtUSD(scenario.exerciseCost)} exercise cost.
                       </>
                     ) : (
                       <>

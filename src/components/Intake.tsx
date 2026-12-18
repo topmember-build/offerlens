@@ -206,7 +206,7 @@ export function Intake({ state, onChange, error, onDismissError, onSample, onFil
                 <ArrowRight size={17} aria-hidden="true" />
               </button>
               <p className="mt-2.5 text-center text-xs text-ink-faint">
-                Fictional documents · real pipeline · 2–4 Nexus Auto calls with the full receipt on screen
+                Fictional documents · real pipeline · 2-4 Nexus Auto calls with the full receipt on screen
               </p>
             </div>
           ) : null}

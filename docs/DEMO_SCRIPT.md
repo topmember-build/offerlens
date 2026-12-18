@@ -2,12 +2,12 @@
 
 The Fireworks Ultra-fast Buildathon requires a demo video with a **human speaker** explaining the project. AI-generated voiceovers, synthetic voice, or AI-generated video are strictly prohibited and make the submission ineligible. Record yourself speaking naturally; the script below is a guide, not a teleprompter read.
 
-Target length: **3–4 minutes**. Have camera + microphone on; share your entire screen.
+Target length: **3-4 minutes**. Have camera + microphone on; share your entire screen.
 
 ## Before you hit record
 
 - [ ] Open the live app (or `npm run start` locally on `http://localhost:3100`) in a clean browser window at 100% zoom, no other OfferLens tabs.
-- [ ] Have the Nexus dashboard tabs ready in a second window: **Analytics** (`https://nexus.fireworks.ai/routing`) and **Savings** (`https://nexus.fireworks.ai/savings`) with the Dec 14–18 UTC build-window range selected. Redact account/billing details before showing or uploading any screenshot.
+- [ ] Have the Nexus dashboard tabs ready in a second window: **Analytics** (`https://nexus.fireworks.ai/routing`) and **Savings** (`https://nexus.fireworks.ai/savings`) with the Dec 14-18 UTC build-window range selected. Redact account/billing details before showing or uploading any screenshot.
 - [ ] Do **not** show `.env.local`, terminal output with keys, or browser devtools.
 - [ ] Quit or hide chat apps and notifications.
 - [ ] Test microphone levels with a 10-second clip.
@@ -18,7 +18,7 @@ Target length: **3–4 minutes**. Have camera + microphone on; share your entire
 >
 > Today the workflow is: skim the letter, Google what a "cliff" or a "90-day post-termination exercise window" means, maybe paste fragments into a chatbot, and try to work out what 18,000 options are even worth. Generic chatbots make it worse: they invent numbers, paraphrase clauses that aren't in your document, and give you confident legal-sounding advice. And the equity math (vesting, dilution, spread, exercise cost) is exactly the part an LLM should not be doing by hand.
 
-## 2. The walkthrough + how Nexus was used (≈ 60–75 seconds)
+## 2. The walkthrough + how Nexus was used (≈ 60-75 seconds)
 
 > OfferLens takes an offer letter and option grant and produces a quote-verified report.
 >
@@ -28,12 +28,12 @@ Target length: **3–4 minutes**. Have camera + microphone on; share your entire
 >
 > Every AI request (extraction, clause analysis, follow-up answers, email drafts, even repair calls when a model returns bad JSON) is recorded on an on-screen receipt with the served model, tokens, latency, provider-reported cost, and savings against Claude Opus 5.5 list price.
 
-## 3. Live working demo (≈ 90–120 seconds)
+## 3. Live working demo (≈ 90-120 seconds)
 
 Do this on the live app, not a mockup.
 
 1. **Landing page.** Point at the `NEXUS AUTO`, `Open-weight only`, and buildathon badges. Mention the sample packet is fictional and the same pipeline runs on your own PDFs.
-2. **Click "Analyze sample packet".** While the progress view runs (~20–45 s), narrate:
+2. **Click "Analyze sample packet".** While the progress view runs (~20-45 s), narrate:
    > First Nexus Auto extracts fields with a verbatim supporting quote for each one. Then code checks two things: that every quote appears in the PDF, and that the quote actually states the value. If either check fails, the value is dropped and listed as a dropped model value. Then the rule pack runs, and Nexus Auto explains the flagged clauses and writes recruiter questions. The progress screen is honest: those stages complete together when the response comes back, so it shows elapsed time and a Cancel button instead of a fake percentage.
 3. **Term sheet.** Scroll through. Point out the verified terms (23 of 24 on our clean local run) and the missing fully diluted share count. Open the "Dropped model values" section if present. Click a verified row on the salary or strike price:
    > Every term opens its proof: the exact quote and the page it came from. The term sheet, flags, and questions are all still there even if the explanation call fails, thanks to the rule-pack fallback.
@@ -50,13 +50,13 @@ Do this on the live app, not a mockup.
 
 If a call takes longer than ~45 s on camera, keep talking through the elapsed-time view; do not cut to a pre-baked report.
 
-## 4. Favorite Nexus feature (≈ 30–40 seconds)
+## 4. Favorite Nexus feature (≈ 30-40 seconds)
 
 Say the required sentence clearly and finish with a concrete example from this build:
 
 > **My favorite feature about Fireworks Nexus is** the automatic model routing combined with the real per-call receipt. I send one request with model `auto`, and Nexus picks an open-weight model that's fast and cheap enough for the job. For example, in one of my runs it routed extraction and clause analysis to a GLM model and the follow-up and draft to DeepSeek V4.1 Flash 1214, and both show right there on the receipt. The response tells me which model actually served each turn, and the cost is right there in the usage data. That let OfferLens show the user, and me, the real cost of every call: a full report plus a follow-up and an email draft came to under two cents, saving about eighty percent against the Claude Opus 5.5 list-price baseline. OfferLens also rejects any served model that is not on its open-weight allowlist. Routing different turns to different open models is exactly what makes an open-weight-only build viable at this price.
 
-Optional for the walkthrough section (if you have Nexus dashboards open): briefly show Analytics for the Dec 14–18 build window (the served models and token counts) and Savings showing the build-window savings versus the Opus baseline. Make sure no account email, billing details, or API keys are visible.
+Optional for the walkthrough section (if you have Nexus dashboards open): briefly show Analytics for the Dec 14-18 build window (the served models and token counts) and Savings showing the build-window savings versus the Opus baseline. Make sure no account email, billing details, or API keys are visible.
 
 ## 5. Close (≈ 15 seconds)
 
@@ -66,4 +66,4 @@ Optional for the walkthrough section (if you have Nexus dashboards open): briefl
 
 - [ ] Watch the whole recording once with sound. Confirm: human voice, no synthetic speech, live demo visible, the exact "My favorite feature about Fireworks Nexus is…" line is audible, no keys or account/billing details on screen.
 - [ ] Save the file and upload it through the HackerSquad Builder Portal submission flow.
-- [ ] Save redacted screenshots of Nexus **Analytics** and **Savings** (Dec 14–18 UTC, build window) alongside the submission.
+- [ ] Save redacted screenshots of Nexus **Analytics** and **Savings** (Dec 14-18 UTC, build window) alongside the submission.

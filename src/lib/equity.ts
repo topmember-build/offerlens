@@ -12,7 +12,7 @@ export interface EquityScenarioInputs extends VestingTerms {
   strikePrice: number;
   fullyDilutedShares: number;
   exitEquityValue: number;
-  /** Percent of ownership assumed lost to future dilution, 0–100. */
+  /** Percent of ownership assumed lost to future dilution, 0-100. */
   futureDilutionPct: number;
   monthsStayed: number;
   baseSalary?: number | null;

@@ -2,7 +2,7 @@ export function fmtUSD(value: number, options: { cents?: boolean; compact?: bool
   if (!Number.isFinite(value)) return "n/a";
   const { cents = false, compact = false } = options;
   const abs = Math.abs(value);
-  const sign = value < 0 ? "−" : "";
+  const sign = value < 0 ? "-" : "";
   if (compact) {
     if (abs >= 999_500_000) return `${sign}$${trimFixed(abs / 1_000_000_000, 2)}B`;
     if (abs >= 999_500) return `${sign}$${trimFixed(abs / 1_000_000, 2)}M`;
@@ -18,8 +18,8 @@ export function fmtUSD(value: number, options: { cents?: boolean; compact?: bool
 export function fmtCostUSD(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return "n/a";
   if (value === 0) return "$0.0000";
-  if (Math.abs(value) < 0.0001) return value > 0 ? "<$0.0001" : ">−$0.0001";
-  return `${value < 0 ? "−" : ""}$${Math.abs(value).toFixed(4)}`;
+  if (Math.abs(value) < 0.0001) return value > 0 ? "<$0.0001" : ">-$0.0001";
+  return `${value < 0 ? "-" : ""}$${Math.abs(value).toFixed(4)}`;
 }
 
 export function fmtNumber(value: number, maxFractionDigits = 2): string {
@@ -113,10 +113,14 @@ export function pluralize(count: number, singular: string, plural = `${singular}
 }
 
 /**
- * Model prose occasionally contains an em dash (U+2014). OfferLens copy and
- * generated prose use commas or plain hyphens instead. An em dash with any
- * surrounding space becomes a comma; an unspaced one becomes a hyphen.
+ * Model prose occasionally contains typographic dashes: em dash (U+2014),
+ * horizontal bar (U+2015), figure dash (U+2012), en dash (U+2013), or a Unicode
+ * minus sign (U+2212). OfferLens UI copy uses only plain ASCII punctuation.
+ * A spaced em dash or horizontal bar becomes a comma; an unspaced one becomes a
+ * hyphen. Other dash-like characters become plain hyphens.
  */
 export function normalizeProseDashes(text: string): string {
-  return text.replace(/[ \t]*\u2014[ \t]*/g, (match) => (/[ \t]/.test(match) ? ", " : "-"));
+  return text
+    .replace(/[ \t]*[\u2014\u2015][ \t]*/g, (match) => (/[ \t]/.test(match) ? ", " : "-"))
+    .replace(/[\u2010-\u2013\u2212]/g, "-");
 }

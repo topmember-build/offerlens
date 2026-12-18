@@ -10,11 +10,42 @@ Built for the **Fireworks Ultra-fast Buildathon** (Indie track, **open-weight mo
 
 ![OfferLens landing page](docs/screenshots/01-landing.png)
 
+## Why OfferLens exists
+
+Startup offer packets are written by companies, for companies. A candidate usually gets a congratulatory email, a six-to-ten page offer letter, an equity grant notice, and a plan document at the same time, with a short deadline to decide. The first page is easy to read because it lists the role and base salary. The terms that decide whether the offer is actually good are scattered through the rest: a 12-month cliff, a 90-day post-termination exercise window, acceleration that is "discretionary," a sign-on bonus that claws back if you leave within a year, and a bonus that is "target" but not guaranteed. Many candidates negotiate salary and never ask about the clauses that can be worth more.
+
+OfferLens was built during the **Fireworks Ultra-fast Buildathon** to make that first read faster, clearer, and more honest. Two ideas shaped it:
+
+1. **Open-weight models are good enough to read the whole packet.** Nexus Auto can pull structured terms out of dense documents, explain clauses in plain English, answer follow-up questions, and draft a negotiation email. Routing through Fireworks-hosted open-weight models keeps the system affordable and avoids locking the product to a single proprietary model.
+2. **High-stakes AI has to be checkable.** An offer tool that invents a number, misquotes a clause, or quietly drops a term is worse than no tool. OfferLens treats the model as one component in a larger system: deterministic code verifies quotes, checks values, runs the rule pack, does the equity math, and records every model call and cost.
+
+The result is a private first pass that helps a candidate understand what they are being offered before they talk to a recruiter, a lawyer, or a tax adviser.
+
+## Problems it solves
+
+- **Information asymmetry.** The company writes the packet and understands every clause. The candidate sees a salary number and a share count. OfferLens surfaces the rest of the deal in one place: cash, bonus certainty, sign-on clawbacks, equity type, vesting, exercise window, early exercise, acceleration, expiration, and plan details.
+- **Fragmented paperwork.** Salary and bonus usually live in the offer letter, vesting and exercise terms in the grant notice, and acceleration or plan rules in the equity plan. OfferLens reads up to four PDFs together, a built-in sample packet, or pasted offer text, and attaches every verified term to a document and page.
+- **Standard-looking terms that are easy to miss.** OfferLens ships with a deterministic rule pack for common startup-offer traps: long post-termination exercise windows, discretionary or missing acceleration, discretionary bonus language, sign-on clawbacks, early-exercise bans, cliffs, Board approval, at-will employment, and no guaranteed refresh. Nexus Auto explains each triggered rule and can add material extra flags only when their quotes are verified in the documents.
+- **Equity math that is easy to get wrong.** A four-year grant with a 12-month cliff does not vest smoothly from month one. Spread, exercise cost, dilution, ownership, and gross versus net value all interact. OfferLens computes vesting at any month, respects the packet's cliff and cadence, and labels every missing input as an assumption the user controls. No model touches that arithmetic.
+- **Generic AI answers are not enough for high-stakes documents.** OfferLens accepts a term only when Nexus Auto supplies a quote, the quote appears verbatim in the extracted text, and the quote actually states the value. Every citation in follow-up answers is verified the same way, and unverifiable ones are dropped and counted. Questions the packet does not answer are marked **Not covered** instead of being filled in with general knowledge.
+- **Understanding is not the same as acting.** A verified flag list is more useful when it turns into a short list of recruiter questions and a plain-text negotiation email focused on the asks the candidate chose, not a generic template.
+- **AI cost and routing are usually invisible.** Every model call is listed on an on-screen Nexus receipt with the served model, tokens, latency, actual cost, an Opus 5.5 baseline, and estimated savings. The same receipt stays on screen for degraded or failed runs so billed calls do not disappear.
+- **Documents are sensitive.** OfferLens processes uploads in memory for the request and does not store them on disk or in a database. The API key stays server-side, and pasted or uploaded text is treated as untrusted data.
+
+## Who it is for
+
+- **Candidates evaluating a startup offer**, especially people who have never negotiated equity, vesting, or acceleration terms before.
+- **Career changers and early-career engineers** who need a plain-English explanation and a concrete question list before a call with a recruiter or founder.
+- **Mentors, coaches, and small career teams** who want a fast first pass before giving advice, without pretending the tool replaces professional review.
+- **Builders interested in verifiable AI** who want to see a practical pattern: model for extraction and prose, code for checks, math, and receipts.
+
+OfferLens is an informational tool, not legal, tax, or investment advice. It does not tell you whether to accept an offer.
+
 ## What it does
 
 1. **Bring the packet.** Try the fictional sample packet (`Kestrel Works, Inc.` offer letter + 2024 Equity Incentive Plan grant notice), upload your own PDFs, or paste offer text.
 2. **Get a quote-verified term sheet.** 24 terms: company, candidate, role, dates, salary, bonus and whether it is guaranteed, sign-on and clawback, equity type, unit count, strike, vesting term/cliff/cadence, exercise window, early exercise, acceleration, expiration, plan name, and fully diluted shares. A value is shown only when Nexus Auto supplied a quote, OfferLens found that quote verbatim in the extracted document text, and the quote actually states that value. Every verified term opens a proof dialog with the quote, document, and page.
-3. **See what the terms actually mean.** A deterministic rule pack (10 rules covering common startup-offer traps: long post-termination exercise windows, discretionary or missing acceleration, discretionary bonus language, sign-on clawbacks, early-exercise bans, cliffs, Board approval, at-will employment, and no guaranteed refresh) runs on the verified facts. Nexus Auto explains each triggered rule in plain English, adds up to 3 material extra flags of its own (only if their quotes are verified verbatim in the documents), and writes 7–10 recruiter questions tied to the actual packet. If the explanation call fails, the report still arrives with rule-pack copy and fallback questions plus a visible notice and an **Analyze again** action.
+3. **See what the terms actually mean.** A deterministic rule pack (10 rules covering common startup-offer traps: long post-termination exercise windows, discretionary or missing acceleration, discretionary bonus language, sign-on clawbacks, early-exercise bans, cliffs, Board approval, at-will employment, and no guaranteed refresh) runs on the verified facts. Nexus Auto explains each triggered rule in plain English, adds up to 3 material extra flags of its own (only if their quotes are verified verbatim in the documents), and writes 7-10 recruiter questions tied to the actual packet. If the explanation call fails, the report still arrives with rule-pack copy and fallback questions plus a visible notice and an **Analyze again** action.
 4. **Run the equity math.** A deterministic calculator computes vested units at any month (respecting the packet's cliff and vesting cadence), spread at exit, ownership today and after dilution, exercise cost, and gross/net value for options, RSUs, or restricted stock. Nothing in this panel is generated by a model. Where the packet is silent (for example, fully diluted shares or strike), the panel labels the input as an assumption you control.
 5. **Ask follow-ups.** Grounded Q&A about the packet. Vesting tables are built in code, every displayed citation is verified verbatim, and questions the packet does not answer are marked **Not covered** instead of being filled in with general knowledge. The server only accepts Q&A context that matches the HMAC-signed token returned with the analysis.
 6. **Draft the negotiation email.** Pick only the flags you want to raise, choose a tone, and Nexus Auto drafts a short email using only the checked asks and verified numbers. The preview reports which asks were detected by a keyword check and can be copied, downloaded as `.txt`, or printed in a clean draft-only window.
@@ -79,7 +110,7 @@ Browser (Next.js App Router, React 19)
 - Uploaded or pasted text is treated as untrusted document data. Prompts wrap documents and derived values in delimiter tags and instruct the model to ignore instructions inside them. Delimiter-like tags inside page text are neutralized before framing.
 - `/api/ask` does not trust the browser's copy of the deal context or documents. It verifies an HMAC-SHA256 `analysisToken` (6-hour TTL) that binds the exact documents and deal context to a prior `/api/analyze` response. Tampered or stale context returns `400 CONTEXT_UNVERIFIED`.
 - The draft prompt does not interpolate user-supplied names, role, company, or ask text into its instructions; they arrive as labeled data in the user turn.
-- Model output is validated with zod schemas, normalized, and verified in code before display. HTML is never rendered from model output. In model-written prose (analysis text, follow-up answers, draft subject and body), em dashes are normalized to commas or hyphens; verified quotes and extracted values stay verbatim.
+- Model output is validated with zod schemas, normalized, and verified in code before display. HTML is never rendered from model output. In model-written prose (analysis text, follow-up answers, draft subject and body), typographic dashes such as em dashes, en dashes, and Unicode minus signs are normalized to commas or plain ASCII hyphens; verified quotes and extracted values stay verbatim.
 
 ### Staged degradation and error handling
 
@@ -147,7 +178,7 @@ The sample documents live as editable HTML in `scripts/sample-html/` and were re
 - **Next.js 16.5.3** (App Router, `cacheComponents`, `partialPrefetching`, Turbopack) + **React 19.3.1** + **TypeScript**
 - **Tailwind CSS 4.3.3** via `@tailwindcss/turbopack` (no PostCSS config); custom editorial "paper & ink" theme with Georgia serif headings, Segoe UI system sans, Cascadia Code mono, custom range sliders, and reduced-motion support
 - **unpdf** for PDF text extraction per page, **zod v4** for API validation
-- **Vitest** for unit tests (137 tests across 12 files)
+- **Vitest** for unit tests (138 tests across 12 files)
 - No database: documents are processed per request in memory and not stored
 
 ## Project structure
@@ -236,7 +267,7 @@ npm run build && npm run start
 ### 3. Verify
 
 ```bash
-npm run test         # 137 Vitest unit tests across 12 files
+npm run test         # 138 Vitest unit tests across 12 files
 npm run typecheck    # tsc --noEmit
 npm run lint         # ESLint
 npm run verify       # all of the above + production build
@@ -253,13 +284,13 @@ The unit tests cover:
 - strict JSON parsing, Nexus client error mapping, one safe upstream retry, and served-model capture
 - API schema validation and shared caps
 - streamed capped request reads, client-key derivation, rate limits, and daily budget accounting
-- formatting and PDF page extraction from the real sample packet
+- formatting (including dash normalization in model prose) and PDF page extraction from the real sample packet
 
 ## API
 
 | Route | Method | Body | Returns |
 | --- | --- | --- | --- |
-| `/api/analyze` | `POST` | `multipart/form-data` with `files` (1–4 PDFs), or JSON `{"mode":"sample"}`, or JSON `{"mode":"text","text":"..."}` | `AnalysisResult`: documents, 24 tracked facts with quotes/pages/status, issues with codes, quote counters (`quotesChecked`, `quotesVerified`, `quotesDropped`), flags, questions, summary, notices, degraded state, receipt, and `analysisToken` |
+| `/api/analyze` | `POST` | `multipart/form-data` with `files` (1-4 PDFs), or JSON `{"mode":"sample"}`, or JSON `{"mode":"text","text":"..."}` | `AnalysisResult`: documents, 24 tracked facts with quotes/pages/status, issues with codes, quote counters (`quotesChecked`, `quotesVerified`, `quotesDropped`), flags, questions, summary, notices, degraded state, receipt, and `analysisToken` |
 | `/api/ask` | `POST` | `{ question, history, dealContext, documents, analysisToken }` | `{ answer, citations, notCovered, droppedCitations, omittedCitations, receipt }` |
 | `/api/draft` | `POST` | `{ tone, asks, candidateName?, company?, roleTitle?, facts? }` | `{ subject, body, includedAskIds, receipt }` |
 
@@ -272,9 +303,40 @@ The app deploys as a standard Next.js app with server route handlers (for exampl
 1. Import the repository into Vercel (framework preset: Next.js).
 2. Set environment variables: `FIREWORKS_API_KEY` (Nexus service-account key recommended), optionally `OFFERLENS_TOKEN_SECRET`, `DAILY_MODEL_CALL_BUDGET`, and `NEXUS_API_BASE_URL`.
 3. Deploy. `outputFileTracingIncludes` in `next.config.ts` ensures the sample PDFs ship with the `/api/analyze` function.
-4. `/api/analyze` sets `maxDuration = 240`; `/api/ask` and `/api/draft` set `maxDuration = 90`. Typical analysis takes roughly 20–45 seconds. Uploads are capped at 4 MB total so a multipart request fits under Vercel's 4.5 MB function request limit.
+4. `/api/analyze` sets `maxDuration = 240`; `/api/ask` and `/api/draft` set `maxDuration = 90`. Typical analysis takes roughly 20-45 seconds. Uploads are capped at 4 MB total so a multipart request fits under Vercel's 4.5 MB function request limit.
 
 Vercel does not expose a per-deployment model-spend cap; the in-process `DAILY_MODEL_CALL_BUDGET` is the app-level brake (note it resets if the serverless instance is recycled). Use a dedicated, rate-limited Nexus service-account key for public deployments.
+
+## What's next
+
+OfferLens today is deliberately focused: analyze one offer packet, verify every shown term against its source, compute the equity math in code, answer grounded follow-ups, draft a negotiation email, and show the Nexus receipt. The ideas below are **planned directions, not shipped features**, ordered roughly by expected user value.
+
+### Near-term improvements
+
+- **Scanned PDFs with OCR.** Text-based PDFs work today, and scanned or image-only PDFs return an explicit error asking for pasted text. Adding local OCR (with a clear review step for low-confidence pages) would cover photographed or scanned offer letters.
+- **Side-by-side offer comparison.** Compare two or more offers on one normalized screen: guaranteed cash, expected equity, vesting shape, exercise window, acceleration quality, and key risks. The deterministic fact model already gives this a clean foundation.
+- **Shareable, redacted reports.** Export a clean PDF or private link with verified terms, proof quotes, and equity assumptions, with automatic redaction of names, addresses, and other personal details before sharing.
+- **Broader rule packs and localization.** Add region- and role-specific clause libraries beyond US-style startup packets (for example UK, EU, and contractor agreements), and expand the equity plan coverage for refresh grants, tender offers, and secondary sales.
+- **Clearer negotiation tracking.** Turn the draft into a lightweight negotiation log: what was asked, what the company answered, revised terms, and a re-analysis of the updated packet.
+- **Richer deterministic calculators.** Add more code-computed scenarios such as multiple exit outcomes, preferred-stack dilution inputs, early-exercise and 83(b) deadline calendars, and side-by-side exercise timing. These stay illustrative and clearly separated from advice.
+
+### Integrations
+
+- **Email and calendar (Gmail, Outlook, Google Calendar).** Pull offer documents from an email thread after explicit consent, set decision and exercise deadlines, and hand a reviewed draft to the user's own email client.
+- **Document storage (Google Drive, Dropbox, Notion).** Opt-in import from a user-selected folder and export of the verified report, negotiation notes, and assumptions.
+- **A documented API and MCP server.** Expose the verified extraction pipeline, rule pack, and equity engine to other tools and assistants so they do not reimplement quote checking or vesting math.
+- **Career-coach and small-team workspaces.** Shared review queues, templates, and comments for coaches or university career centers, with per-workspace usage limits and audit logs.
+- **Recruiter-side explainability mode.** A complementary view for recruiters to see exactly which clause produced a flag and why, without exposing candidate notes.
+- **Nexus usage links and org budgets.** Deep links from each on-screen receipt to the corresponding Nexus Analytics and Savings views, plus workspace-level budgets and alerts through Nexus service accounts.
+- **Browser extension.** Analyze an offer PDF already open in the browser, with an explicit preview before any document text leaves the page.
+
+### Platform and quality
+
+- **Opt-in accounts with durable, encrypted storage.** Today there is no database and uploads are processed in memory per request. Accounts would let users come back to a packet, keep a negotiation history, and delete their data at will.
+- **Streaming stage progress.** The current interface reports elapsed time honestly while the server runs the pipeline and returns once at the end. Server-sent events could show per-stage progress as each verified step completes.
+- **Stronger spend controls.** Move from the in-process daily call budget to per-user quotas, dedicated capped service-account keys, and provider-side budget alerts so public deployments are protected even when serverless instances recycle.
+- **Open-weight model benchmarks.** Track verification pass rate, latency, and cost across the open-weight models Nexus Auto routes to, so routing and receipt baselines can be tuned with evidence rather than guesses.
+- **Localization and broader accessibility.** Translate the interface and rule explanations, add keyboard and screen-reader audits beyond the current focus and dialog checks, and test more device classes and browsers.
 
 ## Privacy, limitations, and disclaimer
 
@@ -287,7 +349,7 @@ Vercel does not expose a per-deployment model-spend cap; the in-process `DAILY_M
 
 ## Buildathon notes
 
-- **Event:** Fireworks Ultra-fast Buildathon, December 14–20, 2026.
+- **Event:** Fireworks Ultra-fast Buildathon, December 14-20, 2026.
 - **Track:** Indie.
 - **Model option:** Open-weight models only. Nexus Auto was restricted to Fireworks-hosted open-weight providers during the build and is used at runtime for all AI calls in the deployed app. Served models are checked against an open-weight allowlist on every call.
 - **Built during the event window:** OfferLens was created from an empty Next.js scaffold during the buildathon; the fictional sample packet, prompts, rule pack, calculator, UI, tests, and this README were all written in the window.
