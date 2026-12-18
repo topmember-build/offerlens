@@ -60,7 +60,7 @@ Optional for the walkthrough section (if you have Nexus dashboards open): briefl
 
 ## 5. Close (≈ 15 seconds)
 
-> OfferLens is open source, MIT licensed, and deployed at [live URL]. The README covers setup, the verification pipeline, and the receipt methodology. Thanks for watching.
+> OfferLens is open source under the MIT license at github.com/topmember-build/offerlens, and it's live at offerlens-lemon.vercel.app. The README covers setup, the verification pipeline, and the receipt methodology. Thanks for watching.
 
 ## After recording
 

@@ -6,6 +6,8 @@ OfferLens turns a startup offer letter and option grant into a quote-verified te
 
 Built for the **Fireworks Ultra-fast Buildathon** (Indie track, **open-weight models only**). Every model call goes to **Fireworks Nexus Auto** (`model: "auto"`), and every number and quote is either computed in code or verified against the source text.
 
+**Live demo:** <https://offerlens-lemon.vercel.app> · **Repo:** <https://github.com/topmember-build/offerlens>
+
 ![OfferLens landing page](docs/screenshots/01-landing.png)
 
 ## What it does
@@ -221,12 +223,12 @@ Routes return `Cache-Control: no-store`. Error responses use `{ "error": { "code
 
 ## Deploy
 
-The app deploys as a standard Next.js app with server route handlers (for example on Vercel):
+The app deploys as a standard Next.js app with server route handlers (for example on Vercel). This repo is connected to a Vercel project whose production deployment runs at <https://offerlens-lemon.vercel.app> with `FIREWORKS_API_KEY` (server-side, encrypted) and `DAILY_MODEL_CALL_BUDGET=400`. To deploy your own copy:
 
 1. Import the repository into Vercel (framework preset: Next.js).
 2. Set environment variables: `FIREWORKS_API_KEY` (Nexus service-account key recommended) and optionally `DAILY_MODEL_CALL_BUDGET` and `NEXUS_API_BASE_URL`.
 3. Deploy. `outputFileTracingIncludes` in `next.config.ts` ensures the sample PDFs ship with the `/api/analyze` function.
-4. `/api/analyze` sets `maxDuration = 120`; typical analysis takes ~15–25 seconds. If your host caps function duration lower, keep it at 60 seconds or above.
+4. `/api/analyze` sets `maxDuration = 120`; typical analysis takes ~12–25 seconds. If your host caps function duration lower, keep it at 60 seconds or above.
 
 Vercel does not expose a per-deployment model-spend cap; the in-process `DAILY_MODEL_CALL_BUDGET` is the app-level brake (note it resets if the serverless instance is recycled). Use a dedicated, rate-limited Nexus service-account key for public deployments.
 
