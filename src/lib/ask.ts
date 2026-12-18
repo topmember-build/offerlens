@@ -1,4 +1,11 @@
 import { callJsonWithRepair } from "./llm-json";
+import {
+  MAX_ANSWER_CHARS,
+  MAX_DISPLAY_CITATIONS,
+  MAX_HISTORY_MESSAGE_CHARS,
+  MAX_QUESTION_CHARS,
+  MAX_RAW_CITATIONS,
+} from "./limits";
 import type { NexusMessage } from "./nexus";
 import { buildAskSystemPrompt } from "./prompts";
 import { summarizeReceipt } from "./pricing";
@@ -30,7 +37,7 @@ function cleanAnswerText(raw: string): string {
     .replace(/^[-*•]\s+/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim()
-    .slice(0, 2200);
+    .slice(0, MAX_ANSWER_CHARS);
 }
 
 function validateAskAnswer(raw: unknown): { ok: true; data: RawAskAnswer } | { ok: false; error: string } {
@@ -62,7 +69,7 @@ function validateAskAnswer(raw: unknown): { ok: true; data: RawAskAnswer } | { o
     ok: true,
     data: {
       answer: cleanAnswerText(record.answer),
-      citations: citations.slice(0, 4),
+      citations: citations.slice(0, MAX_RAW_CITATIONS),
       notCovered: record.notCovered,
     },
   };
@@ -70,29 +77,37 @@ function validateAskAnswer(raw: unknown): { ok: true; data: RawAskAnswer } | { o
 
 export function toAskRequest(input: AskRequestInput): AskRequest {
   return {
-    question: input.question.trim().slice(0, 600),
-    history: input.history.slice(-6).map((message) => ({ role: message.role, content: message.content.slice(0, 2000) })),
+    question: input.question.trim().slice(0, MAX_QUESTION_CHARS),
+    history: input.history
+      .slice(-6)
+      .map((message) => ({ role: message.role, content: message.content.trim().slice(0, MAX_HISTORY_MESSAGE_CHARS) })),
     dealContext: input.dealContext,
     documents: input.documents.map((doc) => ({ id: doc.id, name: doc.name, pages: doc.pages })),
+    analysisToken: input.analysisToken,
   };
 }
 
+export interface VerifiedCitations {
+  citations: VerifiedCitation[];
+  /** Citations removed because they were not found in the named document. */
+  dropped: number;
+  /** Verified citations beyond the display cap (or repeats already shown). */
+  omitted: number;
+}
+
 /**
- * Removes any citation the model could not support with a verbatim quote from
- * the named document, and returns only verified citations.
+ * Verifies every raw citation before any display cap is applied. A citation is
+ * kept only when its quote is found verbatim in the document it names.
  */
 export function verifyCitations(
   rawCitations: Array<{ documentId: string; quote: string }>,
   documents: QuoteDocument[],
-): { citations: VerifiedCitation[]; dropped: number } {
+): VerifiedCitations {
   const citations: VerifiedCitation[] = [];
   const seen = new Set<string>();
   let dropped = 0;
-  for (const citation of rawCitations) {
-    if (citations.length >= 3) {
-      dropped += 1;
-      continue;
-    }
+  let omitted = 0;
+  for (const citation of rawCitations.slice(0, MAX_RAW_CITATIONS)) {
     const doc = documents.find((candidate) => candidate.id === citation.documentId);
     if (!doc) {
       dropped += 1;
@@ -104,8 +119,15 @@ export function verifyCitations(
       continue;
     }
     const key = normalizeForMatch(verification.quote);
-    if (seen.has(key)) continue;
+    if (seen.has(key)) {
+      omitted += 1;
+      continue;
+    }
     seen.add(key);
+    if (citations.length >= MAX_DISPLAY_CITATIONS) {
+      omitted += 1;
+      continue;
+    }
     citations.push({
       quote: verification.quote,
       documentId: doc.id,
@@ -113,15 +135,15 @@ export function verifyCitations(
       page: verification.page,
     });
   }
-  return { citations, dropped };
+  return { citations, dropped, omitted };
 }
 
 export async function runAsk(request: AskRequest): Promise<AskResult> {
   const docs: QuoteDocument[] = request.documents.map((doc) => ({ id: doc.id, name: doc.name, pages: doc.pages }));
   const system = buildAskSystemPrompt(request.dealContext, docs);
   const history: NexusMessage[] = request.history
-    .filter((message) => message.content.trim().length > 0)
-    .map((message) => ({ role: message.role, content: message.content.trim().slice(0, 2000) }));
+    .map((message) => ({ role: message.role, content: message.content.trim().slice(0, MAX_HISTORY_MESSAGE_CHARS) }))
+    .slice(-6);
 
   const outcome = await callJsonWithRepair<RawAskAnswer>({
     stage: "Follow-up answer",
@@ -141,11 +163,15 @@ export async function runAsk(request: AskRequest): Promise<AskResult> {
   }
 
   const verified = verifyCitations(outcome.data.citations, docs);
+  const notCovered = outcome.data.notCovered;
+  const citations = notCovered ? [] : verified.citations;
+  const omitted = verified.omitted + (notCovered ? verified.citations.length : 0);
   return {
     answer: outcome.data.answer,
-    citations: verified.citations,
-    notCovered: outcome.data.notCovered,
-    droppedCitations: verified.dropped + (outcome.data.citations.length - outcome.data.citations.slice(0, 4).length),
+    citations,
+    notCovered,
+    droppedCitations: verified.dropped,
+    omittedCitations: omitted,
     receipt: summarizeReceipt(outcome.calls),
   };
 }

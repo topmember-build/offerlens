@@ -54,13 +54,17 @@ describe("verifyQuote", () => {
       expect(pageTwo.pageEnd).toBe(2);
     }
 
-    const cross = verifyQuote("withholdings. The exercise price will be $4.25 per share.", docs);
+    const cross = verifyQuote("subject to applicable withholdings. The exercise price will be $4.25 per share.", docs);
     expect(cross.status).toBe("verified");
     if (cross.status === "verified") {
       expect(cross.documentId).toBe("doc-1");
       expect(cross.page).toBe(1);
       expect(cross.pageEnd).toBe(2);
     }
+
+    // A one-word fragment on either side of a page break is not enough.
+    const oneWord = verifyQuote("withholdings. The exercise price will be $4.25 per share.", docs);
+    expect(oneWord.status).toBe("unverified");
   });
 
   it("rejects planted fabricated quotes, even when only a number changes", () => {
@@ -150,6 +154,7 @@ describe("verifyCitations", () => {
       docs,
     );
     expect(repeated.citations).toHaveLength(3);
-    expect(repeated.dropped).toBe(1);
+    expect(repeated.dropped).toBe(0);
+    expect(repeated.omitted).toBe(2);
   });
 });

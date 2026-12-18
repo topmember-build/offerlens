@@ -1,4 +1,5 @@
 import { callJsonWithRepair } from "./llm-json";
+import { MAX_EMAIL_BODY_CHARS } from "./limits";
 import { buildDraftMessages } from "./prompts";
 import { summarizeReceipt } from "./pricing";
 import type { DraftAskInput, DraftRequest, DraftResult, ReceiptCall } from "./types";
@@ -33,8 +34,7 @@ export function normalizeEmailBody(raw: string): string {
     .replace(/^[-*•]\s+/gm, "")
     .replace(/[ \t]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
-    .trim()
-    .slice(0, 4000);
+    .trim();
 }
 
 interface CleanDraft {
@@ -54,7 +54,9 @@ function validateDraft(raw: unknown): { ok: true; data: CleanDraft } | { ok: fal
   const body = normalizeEmailBody(record.body);
   if (subject.length < 3) return { ok: false, error: '"subject" is too short' };
   if (body.length < 60) return { ok: false, error: '"body" must be a complete email of at least 60 characters' };
-  if (body.length > 4000) return { ok: false, error: '"body" must be under 4000 characters' };
+  if (body.length > MAX_EMAIL_BODY_CHARS) {
+    return { ok: false, error: `"body" must be under ${MAX_EMAIL_BODY_CHARS} characters` };
+  }
   return { ok: true, data: { subject, body } };
 }
 
@@ -77,6 +79,101 @@ export function toDraftRequest(input: DraftRequestInput): DraftRequest {
       targetBonusPercent: input.facts?.targetBonusPercent ?? null,
     },
   };
+}
+
+const STOPWORDS = new Set([
+  "about",
+  "after",
+  "also",
+  "and",
+  "any",
+  "are",
+  "ask",
+  "based",
+  "been",
+  "before",
+  "being",
+  "between",
+  "both",
+  "but",
+  "can",
+  "company",
+  "could",
+  "does",
+  "each",
+  "email",
+  "for",
+  "from",
+  "have",
+  "into",
+  "its",
+  "more",
+  "most",
+  "not",
+  "offer",
+  "only",
+  "other",
+  "our",
+  "over",
+  "please",
+  "role",
+  "should",
+  "such",
+  "than",
+  "that",
+  "the",
+  "their",
+  "them",
+  "then",
+  "there",
+  "these",
+  "they",
+  "this",
+  "those",
+  "under",
+  "until",
+  "very",
+  "was",
+  "were",
+  "what",
+  "when",
+  "where",
+  "which",
+  "while",
+  "who",
+  "will",
+  "with",
+  "would",
+  "your",
+]);
+
+function keywords(text: string): string[] {
+  const words = text.toLowerCase().match(/[a-z][a-z0-9-]{2,}/g) ?? [];
+  const out = new Set<string>();
+  for (const word of words) {
+    const cleaned = word.replace(/^-+|-+$/g, "");
+    if (cleaned.length < 4 || STOPWORDS.has(cleaned)) continue;
+    out.add(cleaned);
+  }
+  return [...out];
+}
+
+/**
+ * Keyword check over the generated subject and body. The drafting model is
+ * asked to paraphrase, so this cannot prove intent; it only reports which
+ * selected asks have detectable vocabulary overlap with the finished email.
+ */
+export function detectIncludedAsks(asks: DraftAskInput[], subject: string, body: string): string[] {
+  const haystack = `${subject}\n${body}`.toLowerCase();
+  const included: string[] = [];
+  for (const ask of asks) {
+    const words = keywords(`${ask.title} ${ask.ask}`);
+    if (words.length === 0) continue;
+    const hits = words.filter((word) => haystack.includes(word.replace(/s$/, "")) || haystack.includes(word));
+    const needed = words.length <= 2 ? 1 : 2;
+    if (hits.length >= needed && hits.length / words.length >= 0.25) included.push(ask.id);
+  }
+  return included;
 }
 
 export async function runDraft(request: DraftRequest): Promise<DraftResult> {
@@ -104,7 +201,7 @@ export async function runDraft(request: DraftRequest): Promise<DraftResult> {
   return {
     subject: outcome.data.subject,
     body: outcome.data.body,
-    includedAskIds: request.asks.map((ask) => ask.id),
+    includedAskIds: detectIncludedAsks(request.asks, outcome.data.subject, outcome.data.body),
     receipt: summarizeReceipt(outcome.calls),
   };
 }

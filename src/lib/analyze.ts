@@ -1,5 +1,7 @@
-import { normalizeExtraction, validateRawExtraction } from "./extract";
+import { buildDealContext } from "./context";
+import { FACT_KEYS, normalizeExtraction, validateRawExtraction } from "./extract";
 import { callJsonWithRepair } from "./llm-json";
+import { MIN_QUESTION_CHARS, MIN_QUESTION_COUNT, MIN_SUMMARY_CHARS, MAX_QUESTION_COUNT } from "./limits";
 import { NexusError } from "./nexus";
 import { summarizeReceipt } from "./pricing";
 import {
@@ -10,11 +12,13 @@ import {
 } from "./prompts";
 import { verifyQuote, sourceFromVerification, normalizeForMatch, type QuoteDocument } from "./quotes";
 import { buildFallbackQuestions, buildFallbackSummary, buildRuleHints } from "./rules";
+import { createAnalysisToken } from "./token";
 import type {
   AnalysisResult,
   ExtractionIssue,
   FactKey,
   Flag,
+  IssueCode,
   OfferFacts,
   ParsedDocument,
   ReceiptCall,
@@ -52,14 +56,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function validateAnalysis(raw: unknown): { ok: true; data: RawAnalysis } | { ok: false; error: string } {
   if (!isRecord(raw)) return { ok: false, error: "response must be a JSON object" };
-  if (typeof raw.summary !== "string" || raw.summary.trim().length < 10) {
-    return { ok: false, error: '"summary" must be a non-empty string' };
+  if (typeof raw.summary !== "string" || raw.summary.trim().length < MIN_SUMMARY_CHARS) {
+    return { ok: false, error: `"summary" must be a plain-English summary of at least ${MIN_SUMMARY_CHARS} characters` };
   }
   if (!Array.isArray(raw.flags)) return { ok: false, error: '"flags" must be an array' };
   if (!Array.isArray(raw.questions)) return { ok: false, error: '"questions" must be an array of strings' };
-  const questions = raw.questions.filter((q): q is string => typeof q === "string" && q.trim().length > 0);
-  if (questions.length < 3) {
-    return { ok: false, error: '"questions" must contain at least 5 specific questions as strings' };
+  const questions = raw.questions
+    .filter((q): q is string => typeof q === "string")
+    .map((q) => q.trim())
+    .filter((q) => q.length >= MIN_QUESTION_CHARS);
+  const distinct = new Set(questions.map((q) => normalizeForMatch(q)));
+  if (distinct.size < MIN_QUESTION_COUNT) {
+    return {
+      ok: false,
+      error: `"questions" must contain at least ${MIN_QUESTION_COUNT} distinct questions tied to this packet (each at least ${MIN_QUESTION_CHARS} characters)`,
+    };
   }
   return {
     ok: true,
@@ -186,22 +197,37 @@ function processAnalysis(
   for (const rawQuestion of raw.questions) {
     const q = cleanText(rawQuestion, 400);
     const key = normalizeForMatch(q);
-    if (q.length < 10 || seen.has(key)) continue;
+    if (q.length < MIN_QUESTION_CHARS || seen.has(key)) continue;
     seen.add(key);
     questions.push(q);
-    if (questions.length >= 10) break;
+    if (questions.length >= MAX_QUESTION_COUNT) break;
   }
-  const finalQuestions = questions.length >= 5 ? questions : buildFallbackQuestions(facts);
+  const finalQuestions = questions.length >= MIN_QUESTION_COUNT ? questions : buildFallbackQuestions(facts);
 
   const summary = cleanText(raw.summary, 800);
-  const finalSummary = summary.length >= 30 ? summary : buildFallbackSummary(facts);
+  const finalSummary = summary.length >= MIN_SUMMARY_CHARS ? summary : buildFallbackSummary(facts);
 
   return { flags, questions: finalQuestions, summary: finalSummary, droppedExtraFlags };
 }
 
+const ISSUE_LABELS: Record<IssueCode, string> = {
+  malformed_field: "malformed field entry",
+  quote_missing: "value with no quote",
+  quote_unverified: "quote not found in the documents",
+  value_invalid: "invalid value",
+  value_unsupported: "value not supported by its quote",
+};
+
 function describeIssues(issues: ExtractionIssue[]): string {
+  const counts = new Map<IssueCode, number>();
+  for (const issue of issues) counts.set(issue.code, (counts.get(issue.code) ?? 0) + 1);
+  const parts: string[] = [];
+  for (const [code, count] of counts) {
+    const label = ISSUE_LABELS[code];
+    parts.push(`${count} ${label}${count === 1 ? "" : "s"}`);
+  }
   const count = issues.length;
-  return `${count} model-extracted value${count === 1 ? " was" : "s were"} dropped because the supporting quote could not be verified in the documents.`;
+  return `${count} model-extracted value${count === 1 ? " was" : "s were"} dropped (${parts.join("; ")}).`;
 }
 
 export interface RunAnalysisOptions {
@@ -246,8 +272,19 @@ export async function runAnalysis({ documents, isSample = false }: RunAnalysisOp
   const extractionCalls = extractionOutcome.calls;
   const normalized = normalizeExtraction(extractionOutcome.data, docs);
   const facts = normalized.facts;
-  const hints = buildRuleHints(facts, docs);
   if (normalized.issues.length > 0) notices.push(describeIssues(normalized.issues));
+
+  // A report with zero verified facts is not a useful offer review; fail
+  // clearly and keep the extraction calls on the error for the receipt.
+  const verifiedCount = FACT_KEYS.filter((key) => facts[key].status === "verified").length;
+  if (verifiedCount === 0) {
+    throw new ExtractionFailedError(
+      `No extracted value could be verified against the documents (${normalized.quotesChecked} quote${normalized.quotesChecked === 1 ? "" : "s"} checked). Check that the PDF text is readable, or paste the offer text instead.`,
+      extractionCalls,
+    );
+  }
+
+  const hints = buildRuleHints(facts, docs);
 
   // Stage 2: clause analysis. If it fails, the report degrades to the
   // deterministic rule pack + fallback questions instead of failing the run.
@@ -274,10 +311,11 @@ export async function runAnalysis({ documents, isSample = false }: RunAnalysisOp
     }
   } catch (error) {
     degradedAnalysis = true;
-    analysisCalls = [];
     if (error instanceof NexusError) {
+      analysisCalls = error.calls;
       analysisError = error.message;
     } else {
+      analysisCalls = [];
       analysisError = "Clause analysis failed.";
     }
   }
@@ -311,12 +349,14 @@ export async function runAnalysis({ documents, isSample = false }: RunAnalysisOp
     questions = buildFallbackQuestions(facts);
     summary = buildFallbackSummary(facts);
     notices.push(
-      `Clause analysis was unavailable for this run${analysisError ? ` (${analysisError})` : ""}. Showing deterministic rule-pack flags and standard recruiter questions; click Analyze again to retry.`,
+      `Clause analysis was unavailable for this run${analysisError ? ` (${analysisError.slice(0, 200)})` : ""}. Showing deterministic rule-pack flags and standard recruiter questions; click Analyze again to retry.`,
     );
   }
 
   const calls = [...extractionCalls, ...analysisCalls];
   const receipt = summarizeReceipt(calls);
+  const dealContext = buildDealContext(facts);
+  const analysisToken = createAnalysisToken(documents, dealContext);
 
   return {
     live: true,
@@ -326,6 +366,7 @@ export async function runAnalysis({ documents, isSample = false }: RunAnalysisOp
     facts,
     issues: normalized.issues,
     quotesChecked: normalized.quotesChecked,
+    quotesVerified: normalized.quotesVerified,
     quotesDropped: normalized.quotesDropped,
     flags,
     questions,
@@ -333,6 +374,7 @@ export async function runAnalysis({ documents, isSample = false }: RunAnalysisOp
     notices,
     degraded: { analysis: degradedAnalysis },
     receipt,
+    analysisToken,
     ...(isSample
       ? {
           sampleAssumptions: {

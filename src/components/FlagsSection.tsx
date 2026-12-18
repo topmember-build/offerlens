@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CircleCheck, FileText, Quote } from "lucide-react";
+import { ArrowRight, CircleCheck, FileText, Quote, RotateCcw } from "lucide-react";
 import { pageLabel, type QuoteTarget } from "./QuoteDialog";
 import { Eyebrow, SeverityBadge } from "./ui";
 import type { AnalysisResult } from "@/lib/types";
@@ -8,9 +8,11 @@ import type { AnalysisResult } from "@/lib/types";
 export function FlagsSection({
   result,
   onOpenQuote,
+  onRetry,
 }: {
   result: AnalysisResult;
   onOpenQuote: (target: QuoteTarget) => void;
+  onRetry: () => void;
 }) {
   const { flags } = result;
   const highCount = flags.filter((flag) => flag.severity === "high").length;
@@ -23,7 +25,7 @@ export function FlagsSection({
           <Eyebrow>02 · Clause flags &amp; leverage</Eyebrow>
           <h2 className="mt-2 font-serif text-3xl leading-tight text-ink sm:text-4xl">What deserves a question before you sign.</h2>
           <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-soft">
-            A deterministic rule pack screens the verified terms every time — even if the model has a bad day. Nexus Auto then
+            A deterministic rule pack screens the verified terms every time, even if the model has a bad day. Nexus Auto then
             explains each hit in plain English and can add up to three extra quoted observations.
           </p>
         </div>
@@ -134,10 +136,20 @@ export function FlagsSection({
       )}
 
       {result.degraded.analysis ? (
-        <p className="mt-4 rounded-xl border border-amber/25 bg-amber-soft px-4 py-3 text-sm leading-relaxed text-ink">
-          Clause analysis did not complete on this run, so the explanations above come from the deterministic rule pack and the
-          standard question set. Run the analysis again to retry the live call.
-        </p>
+        <div className="mt-4 flex flex-col gap-3 rounded-xl border border-amber/25 bg-amber-soft px-4 py-3 text-sm leading-relaxed text-ink sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            Clause analysis did not complete on this run, so the explanations above come from the deterministic rule pack and the
+            standard question set.
+          </p>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-full border border-forest/25 bg-card px-3.5 py-1.5 text-xs font-semibold text-ink transition hover:bg-mint/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest sm:self-auto"
+          >
+            <RotateCcw size={12} aria-hidden="true" />
+            Analyze again
+          </button>
+        </div>
       ) : null}
     </section>
   );

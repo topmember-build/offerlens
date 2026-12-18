@@ -6,7 +6,7 @@
   --color-card: #fffdf8;
   --color-ink: #15201c;
   --color-ink-soft: #46524c;
-  --color-ink-faint: #6f7a74;
+  --color-ink-faint: #56615b;
   --color-line: #dfd8ca;
   --color-forest: #17352c;
   --color-forest-soft: #245044;
@@ -24,6 +24,7 @@
 html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
+  color-scheme: light;
 }
 
 body {
@@ -32,6 +33,13 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Form control borders meet the 3:1 non-text contrast bar against cards. */
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+textarea,
+select {
+  border-color: #7b857f;
 }
 
 ::selection {
@@ -107,6 +115,23 @@ summary {
   animation: soft-pulse 2.2s ease-in-out infinite;
 }
 
+/* Indeterminate bar for the analysis screen: motion shows liveness, never a percentage. */
+@keyframes indeterminate-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(270%);
+  }
+}
+.indeterminate-track {
+  background-color: var(--color-paper-deep);
+}
+.indeterminate-bar {
+  width: 38%;
+  animation: indeterminate-slide 1.5s ease-in-out infinite;
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -129,10 +154,43 @@ summary {
   .rise-in {
     animation: none;
   }
+  .indeterminate-bar {
+    animation: none;
+    width: 100%;
+    opacity: 0.55;
+  }
   .animate-spin {
     animation-duration: 2.4s;
   }
   * {
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  html {
+    scroll-behavior: auto;
+  }
+  body {
+    background: #fff;
+    color: #000;
+  }
+  header,
+  footer,
+  nav {
+    display: none !important;
+  }
+  section {
+    break-inside: avoid;
+    scroll-margin-top: 0;
+  }
+  .rise-in {
+    animation: none;
+  }
+  input[type="range"].range {
+    display: none;
+  }
+  a[href] {
+    text-decoration: none;
   }
 }

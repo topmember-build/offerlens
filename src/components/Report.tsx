@@ -30,12 +30,12 @@ export function Report({
   result,
   calls,
   onAddCalls,
-  onReset,
+  onRetry,
 }: {
   result: AnalysisResult;
   calls: ReceiptCall[];
   onAddCalls: (calls: ReceiptCall[]) => void;
-  onReset: () => void;
+  onRetry: () => void;
 }) {
   const [quote, setQuote] = useState<QuoteTarget | null>(null);
   const closeQuote = useCallback(() => setQuote(null), []);
@@ -44,13 +44,14 @@ export function Report({
   const totals = useMemo(() => summarizeReceipt(calls).totals, [calls]);
   const highCount = result.flags.filter((flag) => flag.severity === "high").length;
   const extraCount = result.flags.filter((flag) => flag.origin === "model").length;
-  const verifiedQuotes = result.quotesChecked - result.quotesDropped;
+  const quotesChecked = result.quotesChecked;
+  const quotesVerified = result.quotesVerified;
 
   const company = result.facts.company.value;
   const title = result.facts.title.value;
   const candidate = result.facts.candidateName.value;
   const startDate = result.facts.startDate.value;
-  const heading = [company, title].filter(Boolean).join(" — ") || "Offer analysis";
+  const heading = [company, title].filter(Boolean).join(": ") || "Offer analysis";
 
   const meta = [
     candidate ? `Prepared for ${candidate}` : null,
@@ -67,30 +68,28 @@ export function Report({
     { href: "#equity-math", label: "Equity math" },
     { href: "#ask", label: "Follow-up Q&A" },
     { href: "#email", label: "Negotiation email" },
-    { href: "#receipt", label: `Nexus receipt · ${calls.length}` },
+    { href: "#receipt", label: `Nexus receipt · ${calls.length} call${calls.length === 1 ? "" : "s"}` },
   ];
 
   return (
     <>
+      <p className="sr-only" role="status" aria-live="polite">
+        Analysis ready: {counts.verified} of {TERM_DEFS.length} terms verified, {result.flags.length} clause flags,{" "}
+        {result.questions.length} recruiter questions.
+      </p>
       <div className="rise-in">
         <div className="relative overflow-hidden rounded-3xl border border-line bg-card p-6 shadow-[0_24px_60px_-34px_rgba(21,32,28,0.35)] sm:p-8 lg:p-10">
           <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-mint/70 blur-2xl" />
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 right-24 h-48 w-48 rounded-full bg-amber-soft/70 blur-2xl" />
 
           <div className="relative">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <Eyebrow>Offer analysis · {result.live ? "Nexus Auto live run" : "Sample"}</Eyebrow>
-              <button
-                type="button"
-                onClick={onReset}
-                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card/80 px-3.5 py-1.5 text-xs font-semibold text-ink-soft transition hover:border-forest/30 hover:bg-mint/60 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-              >
-                <RotateCcw size={13} aria-hidden="true" />
-                New packet
-              </button>
-            </div>
+            <Eyebrow>Offer analysis · {result.live ? "Nexus Auto live run" : "Sample"}</Eyebrow>
 
-            <h1 className="mt-3 max-w-4xl font-serif text-[2rem] leading-[1.08] tracking-tight text-ink sm:text-[2.75rem]">
+            <h1
+              id="phase-heading"
+              tabIndex={-1}
+              className="mt-3 max-w-4xl font-serif text-[2rem] leading-[1.08] tracking-tight text-ink outline-none sm:text-[2.75rem]"
+            >
               {heading}
             </h1>
             <p className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-faint">
@@ -127,23 +126,43 @@ export function Report({
                 sub={`${highCount} high priority · ${extraCount} added by model`}
               />
               <StatCard
-                label="Quotes checked"
-                value={String(verifiedQuotes)}
-                sub={result.quotesDropped === 0 ? "all found verbatim · none dropped" : `${result.quotesDropped} dropped as unverifiable`}
+                label="Quotes verified"
+                value={`${quotesVerified} / ${quotesChecked}`}
+                sub={
+                  result.quotesDropped === 0
+                    ? quotesChecked > 0
+                      ? "every checked quote matched verbatim"
+                      : "no quotes were checked"
+                    : `${result.quotesDropped} value${result.quotesDropped === 1 ? "" : "s"} dropped · ${quotesVerified} quote${quotesVerified === 1 ? "" : "s"} matched`
+                }
               />
               <StatCard
                 label="Nexus receipt"
-                value={fmtCostUSD(totals.actualCostUsd)}
-                sub={`${calls.length} call${calls.length === 1 ? "" : "s"}${totals.savingsPct !== null ? ` · ${totals.savingsPct.toFixed(0)}% below Opus 5.5` : ""}`}
+                value={calls.length > 0 && totals.pricedCalls > 0 ? fmtCostUSD(totals.actualCostUsd) : calls.length > 0 ? "n/a" : "$0"}
+                sub={`${calls.length} call${calls.length === 1 ? "" : "s"}${
+                  totals.pricedCalls > 0 && totals.savingsPct !== null ? ` · ${totals.savingsPct.toFixed(0)}% below Opus 5.5` : ""
+                }${totals.unpricedCalls > 0 ? ` · ${totals.unpricedCalls} unpriced` : ""}`}
               />
             </div>
 
             {result.degraded.analysis ? (
-              <p className="mt-4 flex items-start gap-2 rounded-xl border border-amber/25 bg-amber-soft px-3.5 py-2.5 text-xs leading-relaxed text-ink">
-                <Info size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-amber" />
-                Clause explanations and questions came from OfferLens&apos;s deterministic fallback on this run. Everything shown
-                is still grounded in verified quotes and code.
-              </p>
+              <div className="mt-4 flex flex-col gap-3 rounded-xl border border-amber/25 bg-amber-soft px-3.5 py-3 text-xs leading-relaxed text-ink sm:flex-row sm:items-center sm:justify-between">
+                <p className="flex items-start gap-2">
+                  <Info size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-amber" />
+                  <span>
+                    Clause explanations and questions came from OfferLens&apos;s deterministic fallback on this run. Everything
+                    shown is still grounded in verified quotes and code.
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-full border border-forest/25 bg-card px-3.5 py-1.5 text-xs font-semibold text-ink transition hover:bg-mint/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest sm:self-auto"
+                >
+                  <RotateCcw size={12} aria-hidden="true" />
+                  Analyze again
+                </button>
+              </div>
             ) : null}
           </div>
         </div>
@@ -168,7 +187,7 @@ export function Report({
 
       <div className="mt-12 space-y-20 sm:mt-14 sm:space-y-24">
         <TermSheet result={result} onOpenQuote={setQuote} />
-        <FlagsSection result={result} onOpenQuote={setQuote} />
+        <FlagsSection result={result} onOpenQuote={setQuote} onRetry={onRetry} />
         <QuestionsSection questions={result.questions} />
         <EquityCalculator result={result} />
         <AskSection result={result} onAddCalls={onAddCalls} />

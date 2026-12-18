@@ -85,6 +85,24 @@ export function lookupRate(servedModel: string): ModelRate | null {
   return null;
 }
 
+/**
+ * Open-weight served-model families permitted on OfferLens's lane. Proprietary
+ * families are never accepted, and a served model that cannot be identified
+ * as open-weight fails closed so the receipt and lane claim stay honest.
+ */
+const OPEN_WEIGHT_FAMILY =
+  /^(?:deepseek|glm|chatglm|kimi|moonshot|qwen|minimax|nemotron|llama|meta-llama|codellama|mistral|mixtral|codestral|gemma|medgemma|phi-|phi\d|inkling|ember|muse-spark|hy4|hunyuan|hermes|dolphin|yi-|granite|olmo|smollm|solar|aya|falcon|internlm|baichuan|openchat|zephyr|wizardlm|vicuna|starling|lfm|seed-oss|gpt-oss)(?:[-_.\d/]|$)/;
+
+const PROPRIETARY_FAMILY = /^(?:claude|gpt-|chatgpt|o[1-9](?:-|$)|gemini|command-|grok|sonnet|opus|haiku|gpt\d)/;
+
+export function isOpenWeightServedModel(servedModel: string): boolean {
+  const raw = servedModel.trim().toLowerCase();
+  if (!raw || raw === "unknown") return false;
+  const id = normalizeServedModel(servedModel);
+  if (PROPRIETARY_FAMILY.test(id)) return false;
+  return OPEN_WEIGHT_FAMILY.test(id);
+}
+
 export interface TokenBuckets {
   inputTokens: number;
   cachedInputTokens: number;
@@ -117,7 +135,7 @@ export interface BuildReceiptCallInput {
 export function buildReceiptCall(input: BuildReceiptCallInput): ReceiptCall {
   const buckets: TokenBuckets = {
     inputTokens: Math.max(0, input.inputTokens),
-    cachedInputTokens: Math.max(0, input.cachedInputTokens),
+    cachedInputTokens: Math.min(Math.max(0, input.cachedInputTokens), Math.max(0, input.inputTokens)),
     outputTokens: Math.max(0, input.outputTokens),
   };
   const modelRate = lookupRate(input.servedModel);
@@ -164,13 +182,14 @@ export function summarizeReceipt(calls: ReceiptCall[]): Receipt {
     totalTokens: 0,
     actualCostUsd: 0,
     baselineCostUsd: 0,
+    pricedBaselineUsd: 0,
+    pricedCalls: 0,
     savedUsd: 0,
     savingsPct: null,
     unpricedCalls: 0,
   };
   // Savings are only computed over calls that have an actual cost; an
   // unpriced call must not make savings look better than they are.
-  let pricedBaselineUsd = 0;
   for (const call of calls) {
     totals.inputTokens += call.inputTokens;
     totals.cachedInputTokens += call.cachedInputTokens;
@@ -181,10 +200,11 @@ export function summarizeReceipt(calls: ReceiptCall[]): Receipt {
       totals.unpricedCalls += 1;
     } else {
       totals.actualCostUsd += call.actualCostUsd;
-      pricedBaselineUsd += call.baselineCostUsd;
+      totals.pricedBaselineUsd += call.baselineCostUsd;
+      totals.pricedCalls += 1;
     }
   }
-  totals.savedUsd = pricedBaselineUsd - totals.actualCostUsd;
-  totals.savingsPct = pricedBaselineUsd > 0 ? (totals.savedUsd / pricedBaselineUsd) * 100 : null;
+  totals.savedUsd = totals.pricedBaselineUsd - totals.actualCostUsd;
+  totals.savingsPct = totals.pricedBaselineUsd > 0 ? (totals.savedUsd / totals.pricedBaselineUsd) * 100 : null;
   return { calls, totals };
 }

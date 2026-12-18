@@ -54,8 +54,16 @@ export interface OfferFacts {
 
 export type FactKey = keyof OfferFacts;
 
+export type IssueCode =
+  | "malformed_field"
+  | "quote_missing"
+  | "quote_unverified"
+  | "value_invalid"
+  | "value_unsupported";
+
 export interface ExtractionIssue {
   field: string;
+  code: IssueCode;
   message: string;
   quote?: string | null;
 }
@@ -116,6 +124,9 @@ export interface ReceiptTotals {
   totalTokens: number;
   actualCostUsd: number;
   baselineCostUsd: number;
+  /** Opus 5.5 baseline over calls that have an actual cost. */
+  pricedBaselineUsd: number;
+  pricedCalls: number;
   savedUsd: number;
   savingsPct: number | null;
   unpricedCalls: number;
@@ -139,6 +150,7 @@ export interface AnalysisResult {
   facts: OfferFacts;
   issues: ExtractionIssue[];
   quotesChecked: number;
+  quotesVerified: number;
   quotesDropped: number;
   flags: Flag[];
   questions: string[];
@@ -148,6 +160,8 @@ export interface AnalysisResult {
     analysis?: boolean;
   };
   receipt: Receipt;
+  /** HMAC binding the verified context and documents to this server analysis. */
+  analysisToken: string;
   sampleAssumptions?: SampleAssumptions;
 }
 
@@ -183,8 +197,10 @@ export interface DealContext {
   candidateName: string | null;
   title: string | null;
   startDate: string | null;
+  offerDate: string | null;
   grantDate: string | null;
   vestingCommencementDate: string | null;
+  equityType: EquityType | null;
   optionCount: number | null;
   strikePrice: number | null;
   cliffMonths: number | null;
@@ -212,6 +228,7 @@ export interface AskRequest {
   history: AskHistoryMessage[];
   dealContext: DealContext;
   documents: Array<{ id: string; name: string; pages: string[] }>;
+  analysisToken: string;
 }
 
 export interface VerifiedCitation {
@@ -225,7 +242,10 @@ export interface AskResult {
   answer: string;
   citations: VerifiedCitation[];
   notCovered: boolean;
+  /** Citations removed because they could not be verified against the named document. */
   droppedCitations: number;
+  /** Additional verified citations omitted beyond the three-citation display cap. */
+  omittedCitations: number;
   receipt: Receipt;
 }
 

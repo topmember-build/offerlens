@@ -28,6 +28,8 @@ async function copyText(text: string): Promise<boolean> {
 
 export function QuestionsSection({ questions }: { questions: string[] }) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -36,29 +38,42 @@ export function QuestionsSection({ questions }: { questions: string[] }) {
     };
   }, []);
 
-  const markCopied = (key: string) => {
+  const markCopied = (key: string, message: string) => {
     setCopiedKey(key);
+    setCopyFailed(false);
+    setAnnouncement(message);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopiedKey(null), 1800);
   };
 
+  const markFailed = () => {
+    setCopiedKey(null);
+    setCopyFailed(true);
+    setAnnouncement("Copy failed. Select the question text and copy it manually.");
+  };
+
   const copyAll = async () => {
     const text = questions.map((question, index) => `${index + 1}. ${question}`).join("\n");
-    if (await copyText(text)) markCopied("all");
+    if (await copyText(text)) markCopied("all", `All ${questions.length} questions copied.`);
+    else markFailed();
   };
 
   const copyOne = async (question: string, index: number) => {
-    if (await copyText(question)) markCopied(`q-${index}`);
+    if (await copyText(question)) markCopied(`q-${index}`, `Question ${index + 1} copied.`);
+    else markFailed();
   };
 
   return (
     <section id="questions" className="scroll-mt-28">
+      <p role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
           <Eyebrow>03 · Recruiter questions</Eyebrow>
           <h2 className="mt-2 font-serif text-3xl leading-tight text-ink sm:text-4xl">The questions this packet leaves open.</h2>
           <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-soft">
-            Specific to the terms in front of you — not a generic checklist. Ask them in writing so the answers become part of
+            Specific to the terms in front of you, not a generic checklist. Ask them in writing so the answers become part of
             the record.
           </p>
         </div>
@@ -71,6 +86,12 @@ export function QuestionsSection({ questions }: { questions: string[] }) {
           {copiedKey === "all" ? "Copied all" : "Copy all"}
         </button>
       </div>
+
+      {copyFailed ? (
+        <p role="alert" className="mt-4 rounded-xl border border-brick/25 bg-brick-soft px-3.5 py-2.5 text-sm leading-relaxed text-ink">
+          Could not copy automatically. Select the question text and copy it manually.
+        </p>
+      ) : null}
 
       <ol className="mt-7 grid gap-3 lg:grid-cols-2">
         {questions.map((question, index) => (
@@ -99,7 +120,8 @@ export function QuestionsSection({ questions }: { questions: string[] }) {
       </ol>
       <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-faint">
         <ListChecks size={13} aria-hidden="true" />
-        {questions.length} questions generated for this packet. Verify anything material with the company in writing.
+        {questions.length} question{questions.length === 1 ? "" : "s"} written for this packet by Nexus Auto or, when that call
+        fails, the rule pack. Verify anything material with the company in writing.
       </p>
     </section>
   );

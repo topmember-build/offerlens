@@ -28,19 +28,24 @@ const docs: QuoteDocument[] = [
 ];
 
 describe("validateRawExtraction", () => {
-  const fields = Object.fromEntries(FACT_KEYS.map((key) => [key, { value: null, quote: null }]));
+  const fields: Record<string, { value: unknown; quote: unknown }> = Object.fromEntries(
+    FACT_KEYS.map((key) => [key, { value: null, quote: null }]),
+  );
+  fields.baseSalary = { value: 185000, quote: "annual base salary of $185,000" };
 
-  it("accepts a complete fields object", () => {
+  it("accepts a complete fields object with at least one value", () => {
     const result = validateRawExtraction({ fields });
     expect(result.ok).toBe(true);
   });
 
-  it("rejects missing or truncated fields objects", () => {
+  it("rejects missing, empty, or truncated fields objects", () => {
     expect(validateRawExtraction(null).ok).toBe(false);
     expect(validateRawExtraction({}).ok).toBe(false);
     expect(validateRawExtraction({ fields: [] }).ok).toBe(false);
     const partial = Object.fromEntries(FACT_KEYS.slice(0, 4).map((key) => [key, { value: null, quote: null }]));
     expect(validateRawExtraction({ fields: partial }).ok).toBe(false);
+    const allNull = Object.fromEntries(FACT_KEYS.map((key) => [key, { value: null, quote: null }]));
+    expect(validateRawExtraction({ fields: allNull }).ok).toBe(false);
   });
 
   it("ignores extra keys and returns the fields object", () => {

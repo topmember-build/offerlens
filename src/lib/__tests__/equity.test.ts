@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildVestingMilestones,
+  cadenceStepMonths,
   computeEquityScenario,
   computeUnvestedOptions,
   computeVestedOptions,
@@ -36,6 +37,72 @@ describe("computeVestedOptions", () => {
       expect(vested).toBeLessThanOrEqual(18_000);
       expect(vested + computeUnvestedOptions(18_000, month, 12, 4)).toBe(18_000);
     }
+  });
+});
+
+describe("vesting cadence", () => {
+  it("maps unknown and other cadences to a monthly step", () => {
+    expect(cadenceStepMonths(null)).toBe(1);
+    expect(cadenceStepMonths(undefined)).toBe(1);
+    expect(cadenceStepMonths("monthly")).toBe(1);
+    expect(cadenceStepMonths("other")).toBe(1);
+    expect(cadenceStepMonths("quarterly")).toBe(3);
+    expect(cadenceStepMonths("annual")).toBe(12);
+  });
+
+  it("vests only on quarterly dates after the cliff", () => {
+    expect(computeVestedOptions(18_000, 11, 12, 4, "quarterly")).toBe(0);
+    expect(computeVestedOptions(18_000, 12, 12, 4, "quarterly")).toBe(4_500);
+    expect(computeVestedOptions(18_000, 13, 12, 4, "quarterly")).toBe(4_500);
+    expect(computeVestedOptions(18_000, 14, 12, 4, "quarterly")).toBe(4_500);
+    expect(computeVestedOptions(18_000, 15, 12, 4, "quarterly")).toBe(5_625);
+    expect(computeVestedOptions(18_000, 24, 12, 4, "quarterly")).toBe(9_000);
+    expect(computeVestedOptions(18_000, 47, 12, 4, "quarterly")).toBe(16_875);
+    expect(computeVestedOptions(18_000, 48, 12, 4, "quarterly")).toBe(18_000);
+  });
+
+  it("vests only on annual dates after the cliff", () => {
+    expect(computeVestedOptions(18_000, 12, 12, 4, "annual")).toBe(4_500);
+    expect(computeVestedOptions(18_000, 23, 12, 4, "annual")).toBe(4_500);
+    expect(computeVestedOptions(18_000, 24, 12, 4, "annual")).toBe(9_000);
+    expect(computeVestedOptions(18_000, 36, 12, 4, "annual")).toBe(13_500);
+    expect(computeVestedOptions(18_000, 48, 12, 4, "annual")).toBe(18_000);
+  });
+
+  it("handles quarterly vesting with no cliff", () => {
+    expect(computeVestedOptions(16_000, 2, 0, 4, "quarterly")).toBe(0);
+    expect(computeVestedOptions(16_000, 3, 0, 4, "quarterly")).toBe(1_000);
+    expect(computeVestedOptions(16_000, 5, 0, 4, "quarterly")).toBe(1_000);
+    expect(computeVestedOptions(16_000, 6, 0, 4, "quarterly")).toBe(2_000);
+    expect(computeVestedOptions(16_000, 48, 0, 4, "quarterly")).toBe(16_000);
+  });
+
+  it("carries cadence into equity scenarios", () => {
+    const base = {
+      optionCount: 18_000,
+      cliffMonths: 12,
+      vestingYears: 4,
+      strikePrice: 4.25,
+      fullyDilutedShares: 24_000_000,
+      exitEquityValue: 500_000_000,
+      futureDilutionPct: 20,
+      monthsStayed: 14,
+      baseSalary: 185_000,
+    };
+    expect(computeEquityScenario({ ...base, vestingFrequency: "quarterly" })?.vestedOptions).toBe(4_500);
+    expect(computeEquityScenario({ ...base, vestingFrequency: "monthly" })?.vestedOptions).toBe(5_250);
+    expect(computeEquityScenario({ ...base, vestingFrequency: null })?.vestedOptions).toBe(5_250);
+  });
+
+  it("adds the first post-cliff cadence date to milestones", () => {
+    const milestones = buildVestingMilestones({
+      optionCount: 18_000,
+      cliffMonths: 12,
+      vestingYears: 4,
+      vestingFrequency: "quarterly",
+    });
+    expect(milestones).toContainEqual({ month: 15, vestedOptions: 5_625 });
+    expect(milestones.find((m) => m.month === 13)?.vestedOptions).toBe(4_500);
   });
 });
 

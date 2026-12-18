@@ -20,7 +20,7 @@ describe("money formatting", () => {
     expect(fmtUSD(4.25, { cents: true })).toBe("$4.25");
     expect(fmtUSD(111_750)).toBe("$111,750");
     expect(fmtUSD(-1_234.5, { cents: true })).toBe("−$1,234.50");
-    expect(fmtUSD(Number.NaN)).toBe("—");
+    expect(fmtUSD(Number.NaN)).toBe("n/a");
   });
 
   it("formats compact exit values", () => {
@@ -37,7 +37,7 @@ describe("money formatting", () => {
     expect(fmtCostUSD(0.00978)).toBe("$0.0098");
     expect(fmtCostUSD(0)).toBe("$0.0000");
     expect(fmtCostUSD(-0.3752)).toBe("−$0.3752");
-    expect(fmtCostUSD(null)).toBe("—");
+    expect(fmtCostUSD(null)).toBe("n/a");
   });
 });
 
@@ -54,7 +54,7 @@ describe("unit formatting", () => {
     expect(fmtMonths(18)).toBe("1 yr 6 mo");
     expect(fmtMonths(24)).toBe("2 years");
     expect(fmtMonths(90)).toBe("7 yr 6 mo");
-    expect(fmtMonths(null)).toBe("—");
+    expect(fmtMonths(null)).toBe("n/a");
     expect(fmtDateISO("2027-01-05")).toBe("Jan 5, 2027");
     expect(fmtDateISO("not-a-date")).toBe("not-a-date");
   });
@@ -82,7 +82,7 @@ describe("term sheet formatting", () => {
   it("formats verified values for display", () => {
     expect(formatTermValue("baseSalary", 185_000)).toBe("$185,000");
     expect(formatTermValue("targetBonusPercent", 10)).toBe("10% of base salary");
-    expect(formatTermValue("bonusGuaranteed", false)).toBe("Discretionary — not guaranteed");
+    expect(formatTermValue("bonusGuaranteed", false)).toBe("Discretionary, not guaranteed");
     expect(formatTermValue("bonusGuaranteed", true)).toBe("Guaranteed");
     expect(formatTermValue("signOnRepaymentMonths", 12)).toBe("Full repayment if you leave within 12 months");
     expect(formatTermValue("equityType", "options")).toBe("Stock options");
@@ -93,7 +93,7 @@ describe("term sheet formatting", () => {
     expect(formatTermValue("cliffMonths", 12)).toBe("1 year");
     expect(formatTermValue("postTerminationExerciseDays", 90)).toBe("90 days after termination");
     expect(formatTermValue("earlyExerciseAllowed", false)).toBe("Not allowed before vesting");
-    expect(formatTermValue("acceleration", "discretionary")).toBe("Discretionary only — not automatic");
+    expect(formatTermValue("acceleration", "discretionary")).toBe("Discretionary only, not automatic");
     expect(formatTermValue("acceleration", "double_trigger")).toBe("Double trigger (change of control + qualifying termination)");
     expect(formatTermValue("optionExpirationYears", 10)).toBe("10 years after grant");
     expect(formatTermValue("fullyDilutedShares", 24_000_000)).toBe("24,000,000 shares");

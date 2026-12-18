@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildReceiptCall,
   costAtRate,
+  isOpenWeightServedModel,
   lookupRate,
   normalizeServedModel,
   OPUS_55_BASELINE,
@@ -127,7 +128,7 @@ describe("summarizeReceipt", () => {
     expect(receipt.totals.unpricedCalls).toBe(0);
   });
 
-  it("does not count unpriced calls as savings", () => {
+  it("does not count unpriced calls as savings and reports only priced-call baseline", () => {
     const priced = buildReceiptCall({
       id: "p",
       stage: "Extract terms",
@@ -149,9 +150,34 @@ describe("summarizeReceipt", () => {
     });
     const receipt = summarizeReceipt([priced, unpriced]);
     expect(receipt.totals.unpricedCalls).toBe(1);
+    expect(receipt.totals.pricedCalls).toBe(1);
     expect(receipt.totals.actualCostUsd).toBeCloseTo(0.005, 10);
     expect(receipt.totals.savedUsd).toBeCloseTo(priced.baselineCostUsd! - 0.005, 10);
     expect(receipt.totals.baselineCostUsd).toBeGreaterThan(6);
+    expect(receipt.totals.pricedBaselineUsd).toBeCloseTo(priced.baselineCostUsd!, 10);
+  });
+
+  it("reports n/a-friendly zeros when every call is unpriced", () => {
+    const unpriced = buildReceiptCall({
+      id: "u1",
+      stage: "Mystery",
+      servedModel: "mystery-model",
+      latencyMs: 1000,
+      inputTokens: 1_000,
+      cachedInputTokens: 0,
+      outputTokens: 500,
+    });
+    const receipt = summarizeReceipt([unpriced]);
+    expect(receipt.totals).toMatchObject({
+      callCount: 1,
+      pricedCalls: 0,
+      unpricedCalls: 1,
+      actualCostUsd: 0,
+      pricedBaselineUsd: 0,
+      savedUsd: 0,
+      savingsPct: null,
+    });
+    expect(receipt.totals.baselineCostUsd).toBeGreaterThan(0);
   });
 
   it("handles an empty receipt", () => {
@@ -161,5 +187,41 @@ describe("summarizeReceipt", () => {
 
   it("uses the published Opus 5.5 baseline rates", () => {
     expect(OPUS_55_BASELINE).toMatchObject({ input: 4, cachedInput: 0.2, output: 20 });
+  });
+});
+
+describe("isOpenWeightServedModel", () => {
+  it("accepts open-weight model families, including routed paths and preview variants", () => {
+    for (const model of [
+      "glm-5p3-flash",
+      "accounts/fireworks/models/deepseek-v4p1-flash-1214-ultrafast",
+      "fireworks/kimi-k3p1-pro-preview",
+      "Qwen4-Max",
+      "meta-llama/Llama-4-Maverick",
+      "qwen/qwen4-max",
+      "muse-spark-open",
+      "nemotron-lightning-3p5-30b-a3b",
+    ]) {
+      expect(isOpenWeightServedModel(model), model).toBe(true);
+    }
+  });
+
+  it("rejects proprietary families, unknown labels, and empty names", () => {
+    for (const model of [
+      "claude-opus-5p5",
+      "anthropic/claude-sonnet-4",
+      "accounts/fireworks/models/claude-3p5",
+      "gpt-5.2",
+      "o3-mini",
+      "gemini-3-pro",
+      "grok-4",
+      "command-r-plus",
+      "unknown",
+      "mystery-model",
+      "",
+      "   ",
+    ]) {
+      expect(isOpenWeightServedModel(model), model).toBe(false);
+    }
   });
 });

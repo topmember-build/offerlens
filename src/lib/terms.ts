@@ -4,7 +4,7 @@ import type { FactKey, OfferFacts } from "./types";
 export type TermGroup = "cash" | "equity" | "parties";
 
 export const TERM_GROUPS: Array<{ id: TermGroup; title: string; blurb: string }> = [
-  { id: "cash", title: "Cash & bonus", blurb: "What lands in your paycheck — and what is discretionary." },
+  { id: "cash", title: "Cash & bonus", blurb: "What lands in your paycheck, and what is discretionary." },
   { id: "equity", title: "Equity & vesting", blurb: "The grant, its price, and the strings attached." },
   { id: "parties", title: "Offer & parties", blurb: "Who is offering what, to whom, and when." },
 ];
@@ -47,7 +47,7 @@ export function formatTermValue(key: FactKey, value: unknown): string {
     case "targetBonusPercent":
       return typeof value === "number" ? `${trimFixed(value, 2)}% of base salary` : String(value);
     case "bonusGuaranteed":
-      return value === true ? "Guaranteed" : "Discretionary — not guaranteed";
+      return value === true ? "Guaranteed" : "Discretionary, not guaranteed";
     case "signOnRepaymentMonths":
       return typeof value === "number" ? `Full repayment if you leave within ${fmtMonthCount(value)}` : String(value);
     case "equityType": {
@@ -83,10 +83,10 @@ export function formatTermValue(key: FactKey, value: unknown): string {
     case "acceleration": {
       const map: Record<string, string> = {
         none: "Not promised in the packet",
-        discretionary: "Discretionary only — not automatic",
+        discretionary: "Discretionary only, not automatic",
         single_trigger: "Single trigger (automatic on a change of control)",
         double_trigger: "Double trigger (change of control + qualifying termination)",
-        other: "Other — see grant documents",
+        other: "Other, see grant documents",
       };
       return map[String(value)] ?? String(value);
     }

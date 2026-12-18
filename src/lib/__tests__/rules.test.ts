@@ -87,7 +87,7 @@ describe("buildRuleHints", () => {
 
     expect(byId.discretionary_bonus.fallbackMeaning).toContain("$18,500");
     expect(byId.sign_on_clawback.title).toBe("Sign-on bonus must be repaid if you leave within 12 months");
-    expect(byId.early_exercise.title).toBe("No early exercise — so no 83(b) election up front");
+    expect(byId.early_exercise.title).toBe("No early exercise, so no 83(b) election up front");
     expect(byId.cliff.fallbackMeaning).toContain("0 vested options one month before the cliff and 4,500 on the cliff date");
     expect(byId.board_approval.quote).toContain("Subject to approval by the Company");
     expect(byId.board_approval.quote).toContain("the “Plan”).");

@@ -1,13 +1,17 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { extractText, getDocumentProxy } from "unpdf";
+import {
+  MAX_FILE_BYTES,
+  MAX_FILES,
+  MAX_PAGE_CHARS,
+  MAX_PAGES_PER_DOC,
+  MAX_TEXT_CHARS,
+  MAX_TOTAL_CHARS,
+} from "./limits";
 import type { ParsedDocument } from "./types";
 
-export const MAX_FILES = 4;
-export const MAX_FILE_BYTES = 6 * 1024 * 1024;
-export const MAX_PAGES_PER_DOC = 30;
-export const MAX_TEXT_CHARS = 80_000;
-export const MAX_TOTAL_CHARS = 160_000;
+export { MAX_FILE_BYTES, MAX_FILES, MAX_PAGES_PER_DOC, MAX_TEXT_CHARS, MAX_TOTAL_CHARS };
 
 export class DocumentError extends Error {
   code: string;
@@ -31,11 +35,6 @@ export function cleanPageText(raw: string): string {
     .trim();
 }
 
-function describeError(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message.slice(0, 160);
-  return "unknown error";
-}
-
 export async function extractPdfDocument(id: string, name: string, bytes: Uint8Array): Promise<ParsedDocument> {
   if (bytes.byteLength === 0) {
     throw new DocumentError("EMPTY_FILE", 422, `${name} is empty.`);
@@ -44,30 +43,77 @@ export async function extractPdfDocument(id: string, name: string, bytes: Uint8A
     throw new DocumentError("FILE_TOO_LARGE", 413, `${name} is larger than ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB.`);
   }
   let pages: string[];
+  let pdf: Awaited<ReturnType<typeof getDocumentProxy>> | null = null;
   try {
-    const pdf = await getDocumentProxy(new Uint8Array(bytes));
+    pdf = await getDocumentProxy(new Uint8Array(bytes));
+    const pageCount = pdf.numPages;
+    if (Number.isFinite(pageCount) && pageCount > MAX_PAGES_PER_DOC) {
+      throw new DocumentError(
+        "TOO_MANY_PAGES",
+        413,
+        `${name} has ${pageCount} pages; the limit is ${MAX_PAGES_PER_DOC} pages per document.`,
+      );
+    }
     const result = await extractText(pdf, { mergePages: false });
     const rawPages = Array.isArray(result.text) ? result.text : [String(result.text ?? "")];
-    pages = rawPages.map((page) => cleanPageText(page));
+    if (rawPages.length > MAX_PAGES_PER_DOC) {
+      throw new DocumentError(
+        "TOO_MANY_PAGES",
+        413,
+        `${name} has ${rawPages.length} pages; the limit is ${MAX_PAGES_PER_DOC} pages per document.`,
+      );
+    }
+    pages = rawPages.map((page) => cleanPageText(page).slice(0, MAX_PAGE_CHARS));
   } catch (error) {
-    throw new DocumentError("INVALID_PDF", 422, `${name} could not be read as a PDF (${describeError(error)}).`);
-  }
-  if (pages.length > MAX_PAGES_PER_DOC) {
+    if (error instanceof DocumentError) throw error;
+    // Parser details stay server-side; clients receive a stable message.
+    console.error("pdf extraction failed", { name, error: error instanceof Error ? error.message.slice(0, 200) : "unknown" });
     throw new DocumentError(
-      "TOO_MANY_PAGES",
-      413,
-      `${name} has ${pages.length} pages; the limit is ${MAX_PAGES_PER_DOC} pages per document.`,
+      "INVALID_PDF",
+      422,
+      `${name} could not be read as a PDF. The file may be corrupted, password-protected, or not a PDF.`,
     );
+  } finally {
+    if (pdf) {
+      try {
+        await pdf.loadingTask.destroy();
+      } catch {
+        // cleanup is best-effort
+      }
+    }
   }
   const charCount = pages.reduce((total, page) => total + page.length, 0);
+  if (charCount > MAX_TEXT_CHARS) {
+    throw new DocumentError(
+      "TOO_MUCH_TEXT",
+      413,
+      `${name} contains more text than OfferLens can analyze at once (limit ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters per document).`,
+    );
+  }
   if (charCount < 40) {
     throw new DocumentError(
       "NO_TEXT",
       422,
-      `No selectable text was found in ${name}. Scanned or image-only PDFs are not supported — paste the text instead.`,
+      `No selectable text was found in ${name}. Scanned or image-only PDFs are not supported; paste the text instead.`,
     );
   }
   return { id, name, pages, pageCount: pages.length, charCount };
+}
+
+/** Splits a long paragraph at the last whitespace inside the page budget. */
+function splitLongParagraph(paragraph: string, targetChars: number): string[] {
+  const parts: string[] = [];
+  let rest = paragraph.trim();
+  while (rest.length > targetChars) {
+    const window = rest.slice(0, targetChars);
+    let cut = Math.max(window.lastIndexOf(" "), window.lastIndexOf("\n"), window.lastIndexOf("\t"));
+    if (cut < Math.floor(targetChars * 0.5)) cut = targetChars;
+    const piece = rest.slice(0, cut).trim();
+    if (piece) parts.push(piece);
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) parts.push(rest);
+  return parts;
 }
 
 /** Splits long plain text into virtual pages at paragraph boundaries. */
@@ -91,10 +137,7 @@ export function splitTextIntoPages(text: string, targetChars = 3200): string[] {
     for (const paragraph of paragraphs) {
       if (paragraph.length > targetChars) {
         flush();
-        for (let i = 0; i < paragraph.length; i += targetChars) {
-          const slice = paragraph.slice(i, i + targetChars).trim();
-          if (slice) pages.push(slice);
-        }
+        pages.push(...splitLongParagraph(paragraph, targetChars));
         continue;
       }
       if (buffer.length + paragraph.length + 2 > targetChars) flush();
@@ -108,7 +151,7 @@ export function splitTextIntoPages(text: string, targetChars = 3200): string[] {
 export function buildTextDocument(name: string, rawText: string): ParsedDocument {
   const text = rawText.replace(/\r\n?/g, "\n").replace(/\u0000/g, "").trim();
   if (text.length < 60) {
-    throw new DocumentError("TEXT_TOO_SHORT", 422, "Paste at least a few sentences from the offer letter so there is something to verify.");
+    throw new DocumentError("TEXT_TOO_SHORT", 422, "Paste at least a few sentences from the offer letter (at least 60 characters) so there is something to verify.");
   }
   if (text.length > MAX_TEXT_CHARS) {
     throw new DocumentError("TEXT_TOO_LONG", 413, `Pasted text is limited to ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters.`);

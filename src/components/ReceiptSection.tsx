@@ -38,6 +38,14 @@ function CostStat({
 export function ReceiptSection({ calls }: { calls: ReceiptCall[] }) {
   const receipt = useMemo(() => summarizeReceipt(calls), [calls]);
   const totals = receipt.totals;
+  const hasPricedCalls = totals.pricedCalls > 0;
+  const actualDisplay = hasPricedCalls ? fmtCostUSD(totals.actualCostUsd) : "n/a";
+  const savedDisplay = hasPricedCalls ? fmtCostUSD(totals.savedUsd) : "n/a";
+  const savedPctDisplay = hasPricedCalls && totals.savingsPct !== null ? `${totals.savingsPct.toFixed(1)}%` : null;
+  const unpricedNote =
+    totals.unpricedCalls > 0
+      ? `${totals.unpricedCalls} call${totals.unpricedCalls === 1 ? "" : "s"} had no price and ${totals.unpricedCalls === 1 ? "is" : "are"} excluded from actual cost and savings`
+      : null;
 
   return (
     <section id="receipt" className="scroll-mt-28">
@@ -47,7 +55,7 @@ export function ReceiptSection({ calls }: { calls: ReceiptCall[] }) {
           <h2 className="mt-2 font-serif text-3xl leading-tight text-ink sm:text-4xl">Every model call, on the record.</h2>
           <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-soft">
             Every AI request goes to Fireworks Nexus with <code className="rounded bg-paper-deep px-1.5 py-0.5 text-[13px]">model: auto</code>{" "}
-            and open-weight providers only. The response names the model that actually served the turn — here is what this
+            and open-weight providers only. The response names the model that actually served the turn; here is what this
             session used, and what it saved against Claude Opus 5.5 list pricing.
           </p>
         </div>
@@ -84,7 +92,7 @@ export function ReceiptSection({ calls }: { calls: ReceiptCall[] }) {
             <CostStat
               label="Model calls"
               value={fmtNumber(totals.callCount, 0)}
-              sub={`${totals.unpricedCalls === 0 ? "all priced" : `${totals.unpricedCalls} unpriced`}`}
+              sub={`${totals.pricedCalls} priced · ${totals.unpricedCalls} unpriced`}
             />
             <CostStat
               label="Total tokens"
@@ -93,24 +101,37 @@ export function ReceiptSection({ calls }: { calls: ReceiptCall[] }) {
             />
             <CostStat
               label="Actual cost (est.)"
-              value={fmtCostUSD(totals.actualCostUsd)}
-              sub="Fireworks usage cost / list price"
+              value={actualDisplay}
+              sub={
+                totals.unpricedCalls > 0
+                  ? `${totals.pricedCalls} priced call${totals.pricedCalls === 1 ? "" : "s"} included; ${totals.unpricedCalls} unpriced`
+                  : "provider usage cost / list price"
+              }
             />
             <CostStat
               label={`${OPUS_55_BASELINE.label} baseline`}
               value={fmtCostUSD(totals.baselineCostUsd)}
-              sub="$4 in · $0.20 cached · $20 out / 1M"
+              sub="All calls · $4 in · $0.20 cached · $20 out / 1M"
             />
             <CostStat
               label="Saved vs. Opus 5.5"
-              value={fmtCostUSD(totals.savedUsd)}
-              sub={totals.savingsPct !== null ? `${totals.savingsPct.toFixed(1)}% lower cost` : "savings unavailable"}
+              value={savedDisplay}
+              sub={
+                savedPctDisplay
+                  ? `${savedPctDisplay} lower over ${totals.pricedCalls} priced call${totals.pricedCalls === 1 ? "" : "s"}`
+                  : "no priced calls to compare"
+              }
               highlight
             />
           </div>
 
           <div className="mt-5 overflow-hidden rounded-2xl border border-line bg-card shadow-[0_1px_0_rgba(21,32,28,0.04)]">
-            <div className="overflow-x-auto">
+            <div
+              role="region"
+              aria-label="Nexus model call table, scroll horizontally to see all columns"
+              tabIndex={0}
+              className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-forest"
+            >
               <table className="w-full min-w-[860px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-line bg-paper/60 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-faint">
@@ -147,14 +168,16 @@ export function ReceiptSection({ calls }: { calls: ReceiptCall[] }) {
                       </td>
                       <td className="px-4 py-3.5 text-right tabular text-ink-soft">{fmtLatency(call.latencyMs)}</td>
                       <td className="px-4 py-3.5 text-right tabular">
-                        <p className="font-medium text-ink">{fmtCostUSD(call.actualCostUsd)}</p>
+                        <p className="font-medium text-ink">
+                          {call.actualCostUsd === null ? "n/a" : fmtCostUSD(call.actualCostUsd)}
+                        </p>
                         <p className="mt-0.5 text-[11px] text-ink-faint">
-                          {call.costSource === "provider" ? "provider-reported" : call.costSource === "list-price" ? "list price" : "unavailable"}
+                          {call.costSource === "provider" ? "provider-reported" : call.costSource === "list-price" ? "list price" : "unpriced"}
                         </p>
                       </td>
                       <td className="px-4 py-3.5 text-right tabular text-ink-soft">{fmtCostUSD(call.baselineCostUsd)}</td>
                       <td className="px-4 py-3.5 text-right font-semibold tabular text-verify">
-                        {call.savedUsd === null ? "—" : fmtCostUSD(call.savedUsd)}
+                        {call.savedUsd === null ? "n/a" : fmtCostUSD(call.savedUsd)}
                       </td>
                     </tr>
                   ))}
@@ -162,14 +185,17 @@ export function ReceiptSection({ calls }: { calls: ReceiptCall[] }) {
               </table>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-line bg-paper/50 px-4 py-3 text-sm">
-              <span className="inline-flex items-center gap-2 font-medium text-ink">
+              <span className="inline-flex flex-wrap items-center gap-2 font-medium text-ink">
                 <ShieldCheck size={16} aria-hidden="true" className="text-verify" />
-                Session total: {fmtNumber(totals.callCount, 0)} calls · {fmtTokens(totals.totalTokens)} tokens · {fmtCostUSD(totals.actualCostUsd)} actual vs.{" "}
-                {fmtCostUSD(totals.baselineCostUsd)} Opus 5.5
+                <span>
+                  Session total: {fmtNumber(totals.callCount, 0)} calls · {fmtTokens(totals.totalTokens)} tokens ·{" "}
+                  {actualDisplay} actual vs. {fmtCostUSD(totals.pricedBaselineUsd)} Opus 5.5 on priced calls
+                  {unpricedNote ? ` (${unpricedNote})` : ""}
+                </span>
               </span>
               <span className="font-semibold text-verify tabular">
-                Saved {fmtCostUSD(totals.savedUsd)}
-                {totals.savingsPct !== null ? ` (${totals.savingsPct.toFixed(1)}%)` : ""}
+                Saved {savedDisplay}
+                {savedPctDisplay ? ` (${savedPctDisplay})` : ""}
               </span>
             </div>
           </div>
@@ -181,7 +207,8 @@ export function ReceiptSection({ calls }: { calls: ReceiptCall[] }) {
           <span className="font-medium text-ink-soft">How costs are computed:</span> actual cost uses the{" "}
           <code className="rounded bg-paper-deep px-1 py-0.5">usage.cost</code> returned by Fireworks when present, otherwise the
           served model&apos;s published Fireworks serverless list price. The Claude Opus 5.5 baseline applies $4.00 input, $0.20
-          cached input, and $20.00 output per 1M tokens. Both are estimates, not invoices.
+          cached input, and $20.00 output per 1M tokens. Both are estimates, not invoices. Savings compare only calls that have
+          an actual cost; calls with no available price show n/a and are excluded from savings totals.
         </p>
         <p>
           <span className="font-medium text-ink-soft">Where the model names come from:</span> the{" "}

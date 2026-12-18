@@ -5,7 +5,15 @@ import { useMemo } from "react";
 import { pageLabel, type QuoteTarget } from "./QuoteDialog";
 import { Eyebrow } from "./ui";
 import { formatTermValue, TERM_DEFS, TERM_GROUPS, verifiedTermCount } from "@/lib/terms";
-import type { AnalysisResult, FactKey } from "@/lib/types";
+import type { AnalysisResult, FactKey, IssueCode } from "@/lib/types";
+
+const ISSUE_LABELS: Record<IssueCode, string> = {
+  quote_missing: "Quote missing",
+  quote_unverified: "Quote not found verbatim",
+  value_invalid: "Value could not be parsed",
+  value_unsupported: "Quote does not state this value",
+  malformed_field: "Malformed field entry",
+};
 
 export function TermSheet({
   result,
@@ -17,7 +25,7 @@ export function TermSheet({
   const { facts, issues } = result;
   const counts = useMemo(() => verifiedTermCount(facts), [facts]);
   const missing = TERM_DEFS.filter((def) => !(facts[def.key].status === "verified" && facts[def.key].value !== null));
-  const droppedIssues = issues.filter((issue) => issue.quote !== undefined || issue.message.toLowerCase().includes("drop"));
+  const droppedIssues = issues;
 
   const titleFor = (key: FactKey): string => TERM_DEFS.find((def) => def.key === key)?.label ?? key;
 
@@ -28,8 +36,8 @@ export function TermSheet({
           <Eyebrow>01 · Verified term sheet</Eyebrow>
           <h2 className="mt-2 font-serif text-3xl leading-tight text-ink sm:text-4xl">Every term, tied to the line it came from.</h2>
           <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-soft">
-            A fact is shown only when Nexus Auto supplied a quote and OfferLens found that quote in your PDF. Click any
-            verified row to read the source.
+            A fact is shown only when Nexus Auto supplied a quote, OfferLens found that quote verbatim in your PDF, and the
+            quote states that value. Click any verified row to read the source.
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2 rounded-2xl border border-verify/20 bg-mint/60 px-4 py-3 text-sm">
@@ -122,7 +130,11 @@ export function TermSheet({
                 <li
                   key={def.key}
                   className="rounded-full border border-line bg-card px-3 py-1 text-xs text-ink-soft"
-                  title={facts[def.key].status === "unverified" ? "The model's value was dropped because its quote could not be verified" : "Not found in the documents"}
+                  title={
+                    facts[def.key].status === "unverified"
+                      ? "The model's value was dropped because its quote or value did not pass verification"
+                      : "Not found in the documents"
+                  }
                 >
                   {def.label}
                   {facts[def.key].status === "unverified" ? " · dropped" : ""}
@@ -137,7 +149,7 @@ export function TermSheet({
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
               <span className="inline-flex items-center gap-2">
                 <ShieldAlert size={16} aria-hidden="true" className="text-amber" />
-                Quote verifier dropped {droppedIssues.length} model value{droppedIssues.length === 1 ? "" : "s"}
+                Dropped model value{droppedIssues.length === 1 ? "" : "s"} ({droppedIssues.length})
               </span>
               <span className="text-xs text-ink-faint transition group-open:rotate-180">▾</span>
             </summary>
@@ -156,7 +168,11 @@ export function TermSheet({
                     }
                     className="w-full rounded-xl border border-amber/20 bg-card px-3.5 py-2.5 text-left text-xs leading-relaxed text-ink-soft transition hover:border-amber/40 hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
                   >
-                    <span className="font-semibold text-ink">{titleFor(issue.field as FactKey)}</span> — {issue.message}
+                    <span className="font-semibold text-ink">{titleFor(issue.field as FactKey)}</span>
+                    <span className="mt-0.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-amber">
+                      {ISSUE_LABELS[issue.code]}
+                    </span>
+                    <span className="mt-1 block">{issue.message}</span>
                     {issue.quote ? (
                       <span className="mt-1 block truncate font-mono text-[11px] text-ink-faint">“{issue.quote}”</span>
                     ) : null}
