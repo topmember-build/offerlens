@@ -1,7 +1,5 @@
+import OfferLensApp from "@/components/OfferlensApp";
+
 export default function Home() {
-  return (
-    <main>
-      <div>Hello world!</div>
-    </main>
-  );
+  return <OfferLensApp />;
 }
