@@ -6,7 +6,7 @@ OfferLens turns a startup offer letter and option grant into a quote-verified te
 
 Built for the **Fireworks Ultra-fast Buildathon** (Indie track, **open-weight models only**). Every model call goes to **Fireworks Nexus Auto** (`model: "auto"`), and every displayed term, citation, and number is either verified against the source text or computed in code.
 
-**Live demo:** <https://offerlens-online.vercel.app> · **Repo:** <https://github.com/topmember-build/offerlens>
+**Live demo:** <https://offerlens-online.vercel.app> · **Repo:** <https://github.com/topmember-build/offerlens> · **Demo video:** <https://youtu.be/Dm0Wt2nIGWY>
 
 ![OfferLens landing page](docs/screenshots/01-landing.png)
 
@@ -353,7 +353,7 @@ OfferLens today is deliberately focused: analyze one offer packet, verify every 
 - **Track:** Indie.
 - **Model option:** Open-weight models only. Nexus Auto was restricted to Fireworks-hosted open-weight providers during the build and is used at runtime for all AI calls in the deployed app. Served models are checked against an open-weight allowlist on every call.
 - **Built during the event window:** OfferLens was created from an empty Next.js scaffold during the buildathon; the fictional sample packet, prompts, rule pack, calculator, UI, tests, and this README were all written in the window.
-- **Demo video:** Recorded with a human speaker (no synthetic voice or AI-generated video) covering the problem, a walkthrough including Nexus Auto usage, a live run on the sample packet, and the favorite Nexus feature with an example.
+- **Demo video:** [Watch the 3:55.6 demo on YouTube](https://youtu.be/Dm0Wt2nIGWY). Recorded with a human speaker (no synthetic voice or AI-generated video) covering the problem, a walkthrough including Nexus Auto usage, a live run on the sample packet, and the favorite Nexus feature with an example.
 
 ## License
 
