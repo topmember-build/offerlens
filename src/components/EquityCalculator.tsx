@@ -577,7 +577,11 @@ export function EquityCalculator({ result }: { result: AnalysisResult }) {
                 <Tile
                   label="Diluted share price"
                   value={fmtUSD(scenario.exitPricePerShare, { cents: true })}
-                  sub={`${fmtUSD(exitValue, { compact: true })} exit ÷ ${fmtNumber(fds, 0)} shares`}
+                  sub={
+                    dilutionPct > 0
+                      ? `${fmtUSD(exitValue, { compact: true })} exit, after ${dilutionPct}% dilution`
+                      : `${fmtUSD(exitValue, { compact: true })} exit ÷ ${fmtNumber(fds, 0)} shares`
+                  }
                 />
                 <Tile
                   label="Unvested value at this exit"
